@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Users{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Users</h1>
+    <a class="btn btn-primary" href="{% url 'user_create' %}">Create user</a>
+  </div>
+
+  <form method="get" class="row g-2 mb-3">
+    <div class="col-auto">
+      <select name="role" class="form-select">
+        <option value="">All roles</option>
+        {% for value, label in roles %}
+          <option value="{{ value }}" {% if value == selected_role %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <select name="active" class="form-select">
+        <option value="">Active and inactive</option>
+        <option value="yes" {% if selected_active == "yes" %}selected{% endif %}>Active only</option>
+        <option value="no" {% if selected_active == "no" %}selected{% endif %}>Inactive only</option>
+      </select>
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-outline-secondary">Filter</button>
+      <a class="btn btn-link" href="{% url 'user_list' %}">Clear</a>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table table-striped align-middle bg-white">
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Email verified</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.get_full_name|default:"–" }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.get_role_display }}</td>
+            <td>
+              {% if u.is_active %}
+                <span class="badge text-bg-success">active</span>
+              {% else %}
+                <span class="badge text-bg-secondary">inactive</span>
+              {% endif %}
+            </td>
+            <td>{{ u.is_email_verified|yesno:"yes,no" }}</td>
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'user_edit' u.pk %}">Edit</a>
+              {% if u != user %}
+                <form method="post" action="{% url 'user_toggle_active' u.pk %}" class="d-inline">
+                  {% csrf_token %}
+                  {% if u.is_active %}
+                    <button type="submit" class="btn btn-sm btn-outline-warning">Deactivate</button>
+                  {% else %}
+                    <button type="submit" class="btn btn-sm btn-outline-success">Reactivate</button>
+                  {% endif %}
+                </form>
+                <a class="btn btn-sm btn-outline-danger" href="{% url 'user_delete' u.pk %}">Delete</a>
+              {% else %}
+                <span class="text-muted small ms-2">(you)</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="text-muted">No users match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

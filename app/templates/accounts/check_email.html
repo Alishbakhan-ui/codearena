@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}Check your email{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-md-6 text-center">
+      <h1 class="h4">Check your email</h1>
+      <p>We have sent you a link to verify your email address. Click it to activate your account.</p>
+      <p class="text-muted small">The link expires after 24 hours. If it expires, just try to log in and we will send you a new one.</p>
+      <a class="btn btn-outline-primary" href="{% url 'login' %}">Go to login</a>
+    </div>
+  </div>
+{% endblock %}

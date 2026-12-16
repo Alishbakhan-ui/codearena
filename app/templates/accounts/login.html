@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Log in{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-md-5">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h1 class="h4 mb-3">Log in</h1>
+          <p class="text-muted small">For teachers and students.</p>
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            {% include "includes/form_fields.html" %}
+            <button type="submit" class="btn btn-primary w-100">Log in</button>
+          </form>
+          <hr>
+          <div class="small d-flex justify-content-between">
+            <a href="{% url 'password_reset' %}">Forgot your password?</a>
+            <a href="{% url 'register' %}">Register as a student</a>
+          </div>
+          <div class="small mt-2">
+            <a class="text-muted" href="{% url 'admin_login' %}">Administrator login</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Access denied{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-md-6 text-center">
+      <h1 class="h3">403 – Access denied</h1>
+      <p class="text-muted">Your account does not have permission to open this page.</p>
+      <a class="btn btn-primary" href="{% url 'home' %}">Go to my dashboard</a>
+    </div>
+  </div>
+{% endblock %}

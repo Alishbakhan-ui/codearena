@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Admin login{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-md-5">
+      <div class="card shadow-sm border-dark">
+        <div class="card-body p-4">
+          <h1 class="h4 mb-3">Administrator login</h1>
+          <p class="text-muted small">Only for CodeArena administrators.</p>
+          <form method="post" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            {% include "includes/form_fields.html" %}
+            <button type="submit" class="btn btn-dark w-100">Log in as admin</button>
+          </form>
+          <hr>
+          <div class="small d-flex justify-content-between">
+            <a href="{% url 'password_reset' %}">Forgot your password?</a>
+            <a href="{% url 'login' %}">Teacher / student login</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
