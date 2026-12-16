@@ -1,0 +1,81 @@
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Host port 5433, because 5432 is already used by another project.
+      - "5433:5432"
+    healthcheck:
+      # $$ makes Compose pass the variable through to the container's shell.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    env_file: .env
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    image: codearena-app:latest
+    env_file: .env
+    command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # No Docker socket here: the web service faces the internet and must
+    # never be able to control Docker.
+    healthcheck:
+      # The slim image has no curl, so use Python. urlopen raises on a 503,
+      # so the check passes only when /health returns 200.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    image: codearena-app:latest
+    pull_policy: never
+    env_file: .env
+    # Concurrency comes from CELERY_CONCURRENCY (default 2) via settings.py.
+    command: celery -A config worker --loglevel=info
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      # DOCUMENTED RISK: access to the Docker socket is effectively root
+      # access to the host. The worker needs it because, in later tasks, it
+      # will start and stop the sandbox containers that run submitted code.
+      # Only the worker gets it: the web service handles user requests
+      # directly, so it must not be able to control Docker. Keeping the
+      # socket in one internal service that only takes jobs from the queue
+      # limits who can reach it.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  mailpit:
+    image: axllent/mailpit
+    env_file: .env
+    ports:
+      # Web UI to read captured email: http://localhost:8025
+      - "8025:8025"
+    # SMTP listens on 1025 inside the Compose network (EMAIL_HOST=mailpit).
+    expose:
+      - "1025"
+
+volumes:
+  pgdata:
