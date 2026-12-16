@@ -29,6 +29,15 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=appuser:appuser app/ /app/
 
+# Collect static files (including Django admin CSS) into /app/staticfiles,
+# where WhiteNoise serves them. settings.py needs these variables to load,
+# so we pass harmless build-only values. Nothing connects to a database or
+# Redis here, and the real values come from .env when the container runs.
+RUN DJANGO_SECRET_KEY=collectstatic-build-only \
+    DATABASE_URL=postgres://build:build@localhost:5432/build \
+    REDIS_URL=redis://localhost:6379/0 \
+    python manage.py collectstatic --noinput
+
 USER appuser
 
 EXPOSE 8000

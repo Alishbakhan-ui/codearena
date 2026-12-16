@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Delete user{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-md-6">
+      <div class="card border-danger">
+        <div class="card-body p-4">
+          <h1 class="h4 text-danger">Delete user?</h1>
+          <p>
+            You are about to permanently delete <strong>{{ target.email }}</strong>
+            ({{ target.get_role_display }}). This cannot be undone.
+          </p>
+          <p class="text-muted small">Tip: to block someone but keep their data, deactivate the account instead.</p>
+          <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-danger">Yes, delete</button>
+            <a class="btn btn-link" href="{% url 'user_list' %}">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

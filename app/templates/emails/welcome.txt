@@ -1,0 +1,15 @@
+{% autoescape off %}Hello {{ user.display_name }},
+
+An administrator has created a CodeArena account for you.
+
+Email: {{ user.email }}
+Role: {{ user.get_role_display }}
+
+Open this link to choose your password:
+
+{{ link }}
+
+The link expires after 3 days. If it has expired, use "Forgot your password?" on the login page.
+
+– The CodeArena team
+{% endautoescape %}
