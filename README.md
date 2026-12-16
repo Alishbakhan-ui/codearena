@@ -1,4 +1,4 @@
-# Online Code Judge Platform
+# CodeArena – Online Code Judge Platform
 
 **Course:** AI-Driven Software Development – PBL Project (Assignment 2: Almost Working Version)
 
