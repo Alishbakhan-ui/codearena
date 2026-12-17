@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Tests{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">{% if user.role == "admin" %}All tests{% else %}My tests{% endif %}</h1>
+    <a class="btn btn-primary" href="{% url 'exam_create' %}">New test</a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-striped align-middle bg-white">
+      <thead>
+        <tr>
+          <th>Title</th><th>Opens</th><th>Closes</th><th>Status</th>
+          <th class="text-center">Problems</th><th class="text-center">Students</th>
+          {% if user.role == "admin" %}<th>Created by</th>{% endif %}
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for exam in exams %}
+          <tr>
+            <td><a href="{% url 'exam_detail' exam.pk %}">{{ exam.title }}</a></td>
+            <td class="small">{{ exam.opens_at|date:"Y-m-d H:i" }}</td>
+            <td class="small">{{ exam.closes_at|date:"Y-m-d H:i" }}</td>
+            <td>{{ exam.time_status }}</td>
+            <td class="text-center">{{ exam.problem_count }}</td>
+            <td class="text-center">{{ exam.student_count }}</td>
+            {% if user.role == "admin" %}<td class="small">{{ exam.created_by.display_name|default:"–" }}</td>{% endif %}
+            <td class="text-end text-nowrap">
+              <a class="btn btn-sm btn-outline-secondary" href="{% url 'exam_detail' exam.pk %}">View</a>
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'exam_edit' exam.pk %}">Edit</a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="8" class="text-muted">No tests yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

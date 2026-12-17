@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}{{ exam.title }}{% endblock %}
+
+{% block content %}
+  <p class="mb-1"><a href="{% url 'exam_list' %}">&larr; Tests</a></p>
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <h1 class="h3 mb-1">{{ exam.title }}</h1>
+      <span class="badge text-bg-info">{{ exam.time_status }}</span>
+      {% if exam.results_released %}<span class="badge text-bg-success">Results released</span>{% endif %}
+    </div>
+    <a class="btn btn-outline-primary" href="{% url 'exam_edit' exam.pk %}">Edit test</a>
+  </div>
+
+  {% if exam.description %}<p>{{ exam.description|linebreaksbr }}</p>{% endif %}
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header">Access</div>
+        <div class="card-body">
+          <p class="mb-1">Access code:</p>
+          <p class="fs-3 font-monospace fw-bold mb-2">{{ exam.access_code }}</p>
+          <form method="post" action="{% url 'exam_regenerate_code' exam.pk %}"
+                onsubmit="return confirm('Create a new access code? The current code will stop working.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-warning">Regenerate code</button>
+          </form>
+          <p class="small mt-3 mb-0">
+            Password: <strong>{% if exam.has_password %}set{% else %}none{% endif %}</strong>
+            <span class="text-muted">(stored hashed, so it cannot be shown)</span>
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-header">Settings</div>
+        <div class="card-body small">
+          Opens: <strong>{{ exam.opens_at|date:"Y-m-d H:i" }}</strong><br>
+          Closes: <strong>{{ exam.closes_at|date:"Y-m-d H:i" }}</strong><br>
+          Duration: <strong>{{ exam.duration_minutes }} minutes</strong><br>
+          Languages: <strong>{{ exam.get_allowed_languages_display|join:", " }}</strong><br>
+          Submission limit per problem: <strong>{{ exam.max_submissions_per_problem }}</strong><br>
+          Scoring: <strong>{{ exam.get_scoring_mode_display }}</strong>,
+          counted: <strong>{{ exam.get_counted_submission_display }}</strong><br>
+          Penalty per wrong attempt: <strong>{{ exam.wrong_attempt_penalty }}%</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="h5">Problems</h2>
+  <table class="table table-sm bg-white mb-4">
+    <thead><tr><th>#</th><th>Problem</th><th>Difficulty</th><th>Marks</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for entry in exam_problems %}
+        <tr>
+          <td>{{ entry.order }}</td>
+          <td><a href="{% url 'problem_detail' entry.problem.pk %}">{{ entry.problem.title }}</a></td>
+          <td>{{ entry.problem.get_difficulty_display }}</td>
+          <td>{{ entry.problem.marks }}</td>
+          <td>{% include "problems/includes/status_badge.html" with problem=entry.problem %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-muted">No problems.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2 class="h5">Assigned students ({{ students|length }})</h2>
+  <ul class="list-group mb-4">
+    {% for student in students %}
+      <li class="list-group-item small">
+        {{ student.display_name }} <span class="text-muted">({{ student.email }})</span>
+        {% if not student.is_active %}<span class="badge text-bg-secondary">inactive</span>{% endif %}
+      </li>
+    {% empty %}
+      <li class="list-group-item small text-muted">No students assigned yet.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

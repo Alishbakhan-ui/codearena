@@ -1,0 +1,7 @@
+{% if problem.reference_check_status == "passed" %}
+  <span class="badge text-bg-success">Passed</span>
+{% elif problem.reference_check_status == "failed" %}
+  <span class="badge text-bg-danger">Failed</span>
+{% else %}
+  <span class="badge text-bg-light border">Not checked</span>
+{% endif %}
