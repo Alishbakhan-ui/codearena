@@ -34,7 +34,34 @@ _To be added._
 
 ## Setup and Run
 
-_Commands to start, migrate, seed and test will be added here._
+Prerequisites: Docker Desktop
+
+1. Create your .env
+
+Copy-Item .env.example .env
+notepad .env
+
+Set these values:
+
+DJANGO_SECRET_KEY: any long random string. Generate one with python -c "import secrets; print(secrets.token_urlsafe(50))"
+POSTGRES_PASSWORD: your own password. Use the same password inside DATABASE_URL.
+ADMIN_EMAIL and ADMIN_PASSWORD: your own
+SITE_URL=http://localhost:8000
+
+Never commit .env. Check that git status doesn't list it.
+
+2. Start everything
+
+docker compose build
+docker compose up -d
+docker compose exec web python manage.py migrate
+docker compose exec web python manage.py ensure_admin
+
+3. Verify
+
+Health URL: http://localhost:8000/health
+Admin URL: http://localhost:8000/admin-login
+Mailpit: http://localhost:8025
 
 ## Demo Accounts
 
