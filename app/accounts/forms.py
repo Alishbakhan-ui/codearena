@@ -12,9 +12,22 @@ class BootstrapFormMixin:
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.style_fields()
+
+    def style_fields(self):
+        """Call again after adding fields in __init__. Keeps any classes already set."""
         for field in self.fields.values():
-            css_class = "form-select" if isinstance(field.widget, forms.Select) else "form-control"
-            field.widget.attrs["class"] = css_class
+            widget = field.widget
+            if isinstance(widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple)):
+                css_class = "form-check-input"
+            elif isinstance(widget, forms.Select):
+                css_class = "form-select"
+            else:
+                css_class = "form-control"
+            classes = widget.attrs.get("class", "").split()
+            if css_class not in classes:
+                classes.insert(0, css_class)
+            widget.attrs["class"] = " ".join(classes)
 
 
 class LoginForm(BootstrapFormMixin, forms.Form):

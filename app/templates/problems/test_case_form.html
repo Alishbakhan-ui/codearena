@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <p class="mb-1"><a href="{% url 'problem_detail' problem.pk %}#test-cases">&larr; {{ problem.title }}</a></p>
+      <h1 class="h3 mb-3">{{ title }}</h1>
+      <div class="card">
+        <div class="card-body">
+          <form method="post" novalidate>
+            {% csrf_token %}
+            {% include "includes/form_fields.html" %}
+            <button type="submit" class="btn btn-primary">Save</button>
+            <a class="btn btn-link" href="{% url 'problem_detail' problem.pk %}#test-cases">Cancel</a>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

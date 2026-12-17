@@ -1,0 +1,82 @@
+"""
+Teacher pages for Exams, shown in the UI as "Tests" (/teacher/tests/).
+
+Teachers see and edit only the tests they created; admins see and edit all.
+(A test's detail page shows its access code, so other teachers must not see it.)
+"""
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Count
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from accounts.models import User
+
+from .forms import ExamForm
+from .models import Exam
+from .views import teacher_or_admin
+
+
+def get_own_exam(request, pk):
+    """The test, or HTTP 403 if this user did not create it (admins may open all)."""
+    exam = get_object_or_404(Exam, pk=pk)
+    if not exam.can_edit(request.user):
+        raise PermissionDenied
+    return exam
+
+
+@teacher_or_admin
+def exam_list(request):
+    exams = Exam.objects.select_related("created_by").annotate(
+        problem_count=Count("exam_problems", distinct=True),
+        student_count=Count("assigned_students", distinct=True),
+    )
+    if request.user.role != User.Role.ADMIN:
+        exams = exams.filter(created_by=request.user)
+    return render(request, "problems/exam_list.html", {"exams": exams})
+
+
+@teacher_or_admin
+def exam_create(request):
+    form = ExamForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        form.instance.created_by = request.user
+        with transaction.atomic():  # The test, its problems and students are saved together, or not at all.
+            exam = form.save()
+        messages.success(request, f'Created the test "{exam.title}".')
+        return redirect("exam_detail", pk=exam.pk)
+    return render(request, "problems/exam_form.html", {"form": form, "title": "New test"})
+
+
+@teacher_or_admin
+def exam_edit(request, pk):
+    exam = get_own_exam(request, pk)
+    title = f"Edit test: {exam.title}"
+    form = ExamForm(request.POST or None, instance=exam)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            form.save()
+        messages.success(request, "Test saved.")
+        return redirect("exam_detail", pk=exam.pk)
+    return render(request, "problems/exam_form.html", {"form": form, "title": title, "exam": exam})
+
+
+@teacher_or_admin
+def exam_detail(request, pk):
+    exam = get_own_exam(request, pk)
+    context = {
+        "exam": exam,
+        "exam_problems": exam.exam_problems.select_related("problem"),
+        "students": exam.assigned_students.order_by("last_name", "first_name", "email"),
+    }
+    return render(request, "problems/exam_detail.html", context)
+
+
+@teacher_or_admin
+@require_POST
+def exam_regenerate_code(request, pk):
+    exam = get_own_exam(request, pk)
+    exam.regenerate_access_code()
+    messages.success(request, f"New access code: {exam.access_code}. The old code no longer works.")
+    return redirect("exam_detail", pk=exam.pk)

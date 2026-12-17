@@ -4,5 +4,28 @@
 
 {% block content %}
   <h1 class="h3">Welcome, {{ user.display_name }}</h1>
-  <p class="text-muted">This is your teacher dashboard. Problems and submissions will appear here in a later version.</p>
+  <p class="text-muted">This is your teacher dashboard.</p>
+
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h5">Problems</h2>
+          <p class="text-muted small">The question bank: write problems, add test cases and publish them.</p>
+          <a class="btn btn-primary" href="{% url 'problem_list' %}">Open question bank</a>
+          <a class="btn btn-outline-primary" href="{% url 'problem_create' %}">New problem</a>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card h-100">
+        <div class="card-body">
+          <h2 class="h5">Tests</h2>
+          <p class="text-muted small">Group published problems into timed tests for your students.</p>
+          <a class="btn btn-primary" href="{% url 'exam_list' %}">My tests</a>
+          <a class="btn btn-outline-primary" href="{% url 'exam_create' %}">New test</a>
+        </div>
+      </div>
+    </div>
+  </div>
 {% endblock %}

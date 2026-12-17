@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-lg-9">
+      <h1 class="h3 mb-3">{{ title }}</h1>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_errors.html" %}
+
+        <div class="card mb-3">
+          <div class="card-header">Settings</div>
+          <div class="card-body">
+            {% for field in form.main_fields %}
+              {% include "includes/field.html" %}
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-header">Problems</div>
+          <div class="card-body">
+            <p class="small text-muted">
+              Tick the problems to include. The order numbers decide their order in the test (lowest first).
+              Only published problems are listed.
+            </p>
+            <table class="table table-sm align-middle">
+              <thead><tr><th>Include</th><th>Problem</th><th>Difficulty</th><th>Order</th></tr></thead>
+              <tbody>
+                {% for problem, checkbox, order in form.problem_rows %}
+                  <tr>
+                    <td>{{ checkbox }}</td>
+                    <td>
+                      <label for="{{ checkbox.id_for_label }}">{{ problem.title }}</label>
+                      {% if problem.status != "published" %}
+                        <span class="badge text-bg-secondary">{{ problem.get_status_display }}</span>
+                      {% endif %}
+                    </td>
+                    <td class="small">{{ problem.get_difficulty_display }}</td>
+                    <td>
+                      {{ order }}
+                      {% for error in order.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </td>
+                  </tr>
+                {% empty %}
+                  <tr><td colspan="4" class="text-muted">There are no published problems yet. Publish a problem first.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save test</button>
+        {% if exam %}
+          <a class="btn btn-link" href="{% url 'exam_detail' exam.pk %}">Cancel</a>
+        {% else %}
+          <a class="btn btn-link" href="{% url 'exam_list' %}">Cancel</a>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+{% endblock %}

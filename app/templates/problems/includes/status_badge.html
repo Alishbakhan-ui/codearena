@@ -1,0 +1,7 @@
+{% if problem.status == "published" %}
+  <span class="badge text-bg-success">Published</span>
+{% elif problem.status == "archived" %}
+  <span class="badge text-bg-secondary">Archived</span>
+{% else %}
+  <span class="badge text-bg-warning">Draft</span>
+{% endif %}
