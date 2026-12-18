@@ -3,6 +3,11 @@
 
 {% block title %}{{ problem.title }}{% endblock %}
 
+{% block head %}
+  {# Reload every 3 seconds while the reference check runs in the background. #}
+  {% if reference_check_running %}<meta http-equiv="refresh" content="3">{% endif %}
+{% endblock %}
+
 {% block content %}
   {# ---------- Header and workflow buttons ---------- #}
   <p class="mb-1"><a href="{% url 'problem_list' %}">&larr; Question bank</a></p>
@@ -182,18 +187,44 @@
             <span class="small text-muted">on {{ problem.reference_checked_at|date:"Y-m-d H:i" }}</span>
           {% endif %}
           {% if problem.reference_check_report.message %}
-            <div class="small text-muted mt-1">{{ problem.reference_check_report.message }}</div>
+            <div class="small text-muted mt-1">
+              {% if reference_check_running %}<span class="spinner-border spinner-border-sm"></span>{% endif %}
+              {{ problem.reference_check_report.message }}
+            </div>
           {% endif %}
         </div>
         {% if can_edit %}
           <form method="post" action="{% url 'problem_reference_check' problem.pk %}">
             {% csrf_token %}
-            <button type="submit" class="btn btn-outline-dark" {% if not reference_solution %}disabled{% endif %}>
+            <button type="submit" class="btn btn-outline-dark"
+                    {% if not reference_solution or reference_check_running %}disabled{% endif %}>
               Run reference check
             </button>
           </form>
         {% endif %}
       </div>
+
+      {% if problem.reference_check_report.compile_output %}
+        <pre class="small bg-light border p-2">{{ problem.reference_check_report.compile_output }}</pre>
+      {% endif %}
+      {% if problem.reference_check_report.tests %}
+        <details class="mb-3">
+          <summary class="small">Result per test case</summary>
+          <table class="table table-sm small mt-2 mb-0">
+            <thead><tr><th>#</th><th>Hidden</th><th>Verdict</th><th>Time</th></tr></thead>
+            <tbody>
+              {% for test in problem.reference_check_report.tests %}
+                <tr>
+                  <td>{{ test.order }}</td>
+                  <td>{{ test.hidden|yesno:"yes,no" }}</td>
+                  <td>{% include "judge/includes/verdict_badge.html" with verdict=test.verdict %}</td>
+                  <td>{{ test.time_ms }} ms</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+      {% endif %}
 
       {% if can_edit %}
         <form method="post" action="{% url 'reference_solution_save' problem.pk %}" novalidate>
@@ -206,6 +237,40 @@
         <pre class="bg-white border p-2 small mb-0">{{ reference_solution.code }}</pre>
       {% else %}
         <p class="text-muted mb-0">No reference solution yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {# ---------- Try code (teachers/admins: tests the judge on this problem) ---------- #}
+  <h2 class="h4" id="try-code">Try code</h2>
+  <div class="card mb-4">
+    <div class="card-body">
+      <p class="small text-muted">
+        Runs code through the real judge. <strong>Run</strong> uses the public test cases (and your custom input);
+        <strong>Submit</strong> uses all test cases.
+      </p>
+      <form method="post" action="{% url 'try_code' problem.pk %}" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_errors.html" with form=try_form %}
+        {% include "includes/field.html" with field=try_form.language %}
+        {% include "includes/field.html" with field=try_form.code %}
+        {% include "includes/field.html" with field=try_form.custom_input %}
+        <button type="submit" name="kind" value="run" class="btn btn-outline-primary">Run (public tests)</button>
+        <button type="submit" name="kind" value="submit" class="btn btn-primary">Submit (all tests)</button>
+      </form>
+
+      {% if recent_tries %}
+        <h3 class="h6 mt-4">Your recent tries</h3>
+        <ul class="list-unstyled small mb-0">
+          {% for submission in recent_tries %}
+            <li>
+              <a href="{% url 'teacher_submission_detail' submission.pk %}">#{{ submission.pk }}</a>
+              {{ submission.get_kind_display }} · {{ submission.get_language_display }} ·
+              {% if submission.verdict %}{% include "judge/includes/verdict_badge.html" with verdict=submission.verdict %}{% else %}{{ submission.get_status_display }}{% endif %}
+              · {{ submission.created_at|date:"H:i:s" }}
+            </li>
+          {% endfor %}
+        </ul>
       {% endif %}
     </div>
   </div>

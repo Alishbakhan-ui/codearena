@@ -1,0 +1,22 @@
+{% comment %}Shows `verdict` (AC, WA, ...) as a coloured badge, with its full name as a tooltip.{% endcomment %}
+{% if verdict == "AC" %}
+  <span class="badge text-bg-success" title="Accepted">AC</span>
+{% elif verdict == "WA" %}
+  <span class="badge text-bg-danger" title="Wrong Answer">WA</span>
+{% elif verdict == "CE" %}
+  <span class="badge text-bg-warning" title="Compilation Error">CE</span>
+{% elif verdict == "RE" %}
+  <span class="badge text-bg-danger" title="Runtime Error">RE</span>
+{% elif verdict == "TLE" %}
+  <span class="badge text-bg-warning" title="Time Limit Exceeded">TLE</span>
+{% elif verdict == "MLE" %}
+  <span class="badge text-bg-warning" title="Memory Limit Exceeded">MLE</span>
+{% elif verdict == "OLE" %}
+  <span class="badge text-bg-warning" title="Output Limit Exceeded">OLE</span>
+{% elif verdict == "IE" %}
+  <span class="badge text-bg-secondary" title="Internal Error (not the student's fault)">IE</span>
+{% elif verdict %}
+  <span class="badge text-bg-light border">{{ verdict }}</span>
+{% else %}
+  <span class="text-muted">–</span>
+{% endif %}

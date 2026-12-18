@@ -59,13 +59,33 @@ services:
         condition: service_healthy
     volumes:
       # DOCUMENTED RISK: access to the Docker socket is effectively root
-      # access to the host. The worker needs it because, in later tasks, it
-      # will start and stop the sandbox containers that run submitted code.
+      # access to the host. The worker needs it because it starts and stops
+      # the sandbox containers that run submitted code (judge/runner.py).
       # Only the worker gets it: the web service handles user requests
       # directly, so it must not be able to control Docker. Keeping the
       # socket in one internal service that only takes jobs from the queue
       # limits who can reach it.
       - /var/run/docker.sock:/var/run/docker.sock
+    # The worker runs as the non-root "appuser". To use the socket it must be
+    # in the socket's group, whose id differs between machines: set
+    # DOCKER_SOCKET_GID in .env (see .env.example for how to find it).
+    # Default 0 = the root group, which usually works on Docker Desktop.
+    group_add:
+      - "${DOCKER_SOCKET_GID:-0}"
+
+  # --- Sandbox images (build only, never started) -----------------------------
+  # These two services exist only so Compose can build the runner images.
+  # The "runners" profile keeps them out of a normal "docker compose up".
+  # Build them once with:  docker compose --profile runners build runner-python runner-gcc
+  runner-python:
+    profiles: ["runners"]
+    build: runners/python
+    image: codearena-runner-python:latest
+
+  runner-gcc:
+    profiles: ["runners"]
+    build: runners/gcc
+    image: codearena-runner-gcc:latest
 
   mailpit:
     image: axllent/mailpit

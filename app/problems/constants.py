@@ -3,9 +3,10 @@ from django.db import models
 
 
 class Language(models.TextChoices):
+    # C and C++ share one small compiler image (runners/gcc), which suits a low-RAM laptop.
     PYTHON = "python", "Python 3"
+    C = "c", "C"
     CPP = "cpp", "C++"
-    JAVA = "java", "Java"
 
 
 class ComparisonMode(models.TextChoices):

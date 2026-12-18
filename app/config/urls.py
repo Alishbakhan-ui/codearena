@@ -9,4 +9,5 @@ urlpatterns = [
     path("", include("accounts.urls")),
     path("", include("dashboard.urls")),
     path("", include("problems.urls")),
+    path("", include("judge.urls")),
 ]

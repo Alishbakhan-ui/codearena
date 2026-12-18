@@ -1,28 +1,54 @@
 """Actions on problems that are more than a simple form save."""
+import logging
+import uuid
+
 from django.db import transaction
 from django.db.models import Max
 
 from .models import Problem, TestCase
 
+logger = logging.getLogger(__name__)
+
+
+REFERENCE_CHECK_FIELDS = ["reference_check_status", "reference_check_report", "reference_checked_at"]
+
 
 def run_reference_check(problem):
     """
-    Check that the reference solution passes every test case.
+    Start checking that the reference solution passes every test case.
 
-    TODO (code runner task): replace this placeholder. The real version must
-    run problem.reference_solution against every test case in the sandbox
-    (using the problem's time and memory limits and comparison mode), then
-    set reference_check_status to "passed" or "failed", store a per-test
-    report in reference_check_report and set reference_checked_at.
+    The real work happens in the Celery task judge.tasks.run_reference_check_task,
+    so the web request returns at once. That task runs the reference solution
+    in the sandbox against ALL test cases and sets the status to "passed"
+    (all Accepted) or "failed".
 
-    For now it does NOT pretend to run anything: it leaves the status as
-    "not_checked" and stores a message saying the runner is not available.
+    Each check gets a run_id, stored in the report while it runs. If the test
+    cases or solution change meanwhile, the report is replaced (see
+    mark_reference_check_outdated) and the task drops its outdated result.
+    Returns a message for the teacher.
     """
+    if not hasattr(problem, "reference_solution"):
+        return "Add a reference solution first."
+    if not problem.test_cases.exists():
+        return "Add test cases first."
+
+    # Imported here because judge.tasks imports problems.models (avoids a circular import).
+    from judge.tasks import run_reference_check_task
+
+    run_id = uuid.uuid4().hex
     problem.reference_check_status = Problem.ReferenceCheckStatus.NOT_CHECKED
-    problem.reference_check_report = {"message": "Code runner not available yet"}
+    problem.reference_check_report = {"run_id": run_id, "message": "The reference check is running..."}
     problem.reference_checked_at = None
-    problem.save(update_fields=["reference_check_status", "reference_check_report", "reference_checked_at"])
-    return problem.reference_check_report["message"]
+    problem.save(update_fields=REFERENCE_CHECK_FIELDS)
+
+    try:
+        run_reference_check_task.delay(problem.pk, run_id)
+    except Exception:
+        logger.exception("Could not queue the reference check of problem %s", problem.pk)
+        problem.reference_check_report = {"message": "Could not start the check: the job queue is not available."}
+        problem.save(update_fields=REFERENCE_CHECK_FIELDS)
+        return problem.reference_check_report["message"]
+    return "started. This page refreshes until it has finished."
 
 
 def mark_reference_check_outdated(problem):
@@ -30,9 +56,12 @@ def mark_reference_check_outdated(problem):
     Call this after the test cases, reference solution or judging settings
     change. An old "passed" result no longer proves anything, so the check
     must be run again (and passed) before the problem can be published.
-    Returns True if a previous result was cleared.
+    A check that is still running is cancelled the same way: its run_id
+    disappears from the report, so its result will be dropped.
+    Returns True if a previous result (or running check) was cleared.
     """
-    if problem.reference_check_status == Problem.ReferenceCheckStatus.NOT_CHECKED:
+    running = "run_id" in problem.reference_check_report
+    if problem.reference_check_status == Problem.ReferenceCheckStatus.NOT_CHECKED and not running:
         return False
     problem.reference_check_status = Problem.ReferenceCheckStatus.NOT_CHECKED
     problem.reference_check_report = {
