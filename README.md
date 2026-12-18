@@ -34,34 +34,125 @@ _To be added._
 
 ## Setup and Run
 
-Prerequisites: Docker Desktop
+# Setup and Run
 
-1. Create your .env
+## Prerequisites
 
+Make sure you have the following installed:
+
+* Docker Desktop
+* Git
+
+## 1. Configure Environment Variables
+
+First, create your `.env` file by copying the example file.
+
+**Windows (PowerShell):**
+
+```powershell
 Copy-Item .env.example .env
 notepad .env
+```
 
-Set these values:
+**Configure the following values in your `.env` file:**
 
-DJANGO_SECRET_KEY: any long random string. Generate one with python -c "import secrets; print(secrets.token_urlsafe(50))"
-POSTGRES_PASSWORD: your own password. Use the same password inside DATABASE_URL.
-ADMIN_EMAIL and ADMIN_PASSWORD: your own
-SITE_URL=http://localhost:8000
+| Variable | Description |
+|---|---|
+| `DJANGO_SECRET_KEY` | A long, random secret key |
+| `POSTGRES_PASSWORD` | Your preferred PostgreSQL password |
+| `ADMIN_EMAIL` | Your administrator email address |
+| `ADMIN_PASSWORD` | Your administrator password |
+| `SITE_URL` | `http://localhost:8000` |
 
-Never commit .env. Check that git status doesn't list it.
+### Generate Django Secret Key
 
-2. Start everything
+Run the following command to generate a secure random key:
 
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+**Important:** Use the same PostgreSQL password in both `POSTGRES_PASSWORD` and `DATABASE_URL`.
+
+**Security Note:** Never commit your `.env` file to GitHub. Make sure it is included in `.gitignore`.
+
+You can verify this by running:
+
+```bash
+git status
+```
+
+Your `.env` file should not appear in the list of files to be committed.
+
+## 2. Build and Start the Application
+
+Open your terminal in the project root directory and execute the following commands in order.
+
+**Step 1: Build Docker containers**
+
+```bash
 docker compose build
+```
+
+**Step 2: Start all services**
+
+```bash
 docker compose up -d
+```
+
+**Step 3: Apply database migrations**
+
+```bash
 docker compose exec web python manage.py migrate
+```
+
+**Step 4: Create the administrator account**
+
+```bash
 docker compose exec web python manage.py ensure_admin
+```
 
-3. Verify
+## 3. Verify Application
 
-Health URL: http://localhost:8000/health
-Admin URL: http://localhost:8000/admin-login
-Mailpit: http://localhost:8025
+Once all services are running, open the following URLs in your browser.
+
+| Service | URL |
+|---|---|
+| Application Health Check | [http://localhost:8000/health](http://localhost:8000/health) |
+| Admin Login | [http://localhost:8000/admin-login](http://localhost:8000/admin-login) |
+| Mailpit (Email Testing) | [http://localhost:8025](http://localhost:8025) |
+
+## 4. Useful Docker Commands
+
+Here are some useful commands for managing your application:
+
+**View running containers:**
+
+```bash
+docker compose ps
+```
+
+**View application logs:**
+
+```bash
+docker compose logs -f
+```
+
+**Stop all services:**
+
+```bash
+docker compose down
+```
+
+**Restart all services:**
+
+```bash
+docker compose restart
+```
+
+---
+
+**You're all set!** Your application should now be running locally through Docker Desktop.
 
 ## Demo Accounts
 
