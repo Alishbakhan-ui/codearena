@@ -6,8 +6,8 @@
     "statement": "Read two integers a and b on one line. Print a + b.\n\nConstraints: -10^18 <= a, b <= 10^18.\nInput: a b\nOutput: a single integer.",
     "starter_code": {
       "python": "a, b = map(int, input().split())\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long a, b;\n    cin >> a >> b;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long a = sc.nextLong();\n        long b = sc.nextLong();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    long long a, b;\n    scanf(\"%lld %lld\", &a, &b);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long a, b;\n    cin >> a >> b;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -73,8 +73,8 @@
     "statement": "Read an integer n. Print EVEN if n is even, otherwise print ODD.\n\nConstraints: -10^18 <= n <= 10^18.",
     "starter_code": {
       "python": "n = int(input())\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long n = sc.nextLong();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    long long n;\n    scanf(\"%lld\", &n);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -140,8 +140,8 @@
     "statement": "Read a string s (no spaces, lowercase and uppercase letters and digits). Print s reversed.\n\nConstraints: 1 <= |s| <= 10^5.",
     "starter_code": {
       "python": "s = input().strip()\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    static char s[100005];\n    scanf(\"%100000s\", s);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -207,8 +207,8 @@
     "statement": "The first line has n, the second line has n integers. Print the largest one.\n\nConstraints: 1 <= n <= 10^5, -10^9 <= value <= 10^9.",
     "starter_code": {
       "python": "n = int(input())\narr = list(map(int, input().split()))\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    vector<long long> arr(n);\n    for (auto &x : arr) cin >> x;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        long[] arr = new long[n];\n        for (int i = 0; i < n; i++) arr[i] = sc.nextLong();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    int n;\n    scanf(\"%d\", &n);\n    long long *arr = malloc(n * sizeof(long long));\n    for (int i = 0; i < n; i++) scanf(\"%lld\", &arr[i]);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    int n;\n    cin >> n;\n    vector<long long> arr(n);\n    for (auto &x : arr) cin >> x;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -274,8 +274,8 @@
     "statement": "Read n. Print n! (n factorial).\n\nConstraints: 0 <= n <= 20. The answer fits in a 64-bit signed integer.",
     "starter_code": {
       "python": "n = int(input())\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long n = sc.nextLong();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    long long n;\n    scanf(\"%lld\", &n);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -341,8 +341,8 @@
     "statement": "Read a string s (lowercase letters only). Print YES if it reads the same forwards and backwards, otherwise NO.\n\nConstraints: 1 <= |s| <= 10^5.",
     "starter_code": {
       "python": "s = input().strip()\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    static char s[100005];\n    scanf(\"%100000s\", s);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -408,8 +408,8 @@
     "statement": "Read n. Print the n-th Fibonacci number where F(0)=0, F(1)=1.\n\nConstraints: 0 <= n <= 90. The answer fits in a 64-bit signed integer.",
     "starter_code": {
       "python": "n = int(input())\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long n = sc.nextLong();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    long long n;\n    scanf(\"%lld\", &n);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -475,8 +475,8 @@
     "statement": "Read a string s (letters only, any case). Print the number of vowels (a, e, i, o, u, in either case).\n\nConstraints: 1 <= |s| <= 10^5.",
     "starter_code": {
       "python": "s = input().strip()\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    static char s[100005];\n    scanf(\"%100000s\", s);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -542,8 +542,8 @@
     "statement": "Read n. Print PRIME if n is a prime number, otherwise print NOT PRIME.\n\nConstraints: 1 <= n <= 10^12. A solution that tests every number below n is too slow.",
     "starter_code": {
       "python": "n = int(input())\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        long n = sc.nextLong();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    long long n;\n    scanf(\"%lld\", &n);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    long long n;\n    cin >> n;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",
@@ -609,8 +609,8 @@
     "statement": "Read a string made only of the characters ( ) [ ] { }. Print YES if the brackets are balanced and properly nested, otherwise NO.\n\nConstraints: 1 <= |s| <= 10^5.",
     "starter_code": {
       "python": "s = input().strip()\n# write your solution here\n",
-      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n",
-      "java": "import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.next();\n        // write your solution here\n    }\n}\n"
+      "c": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    static char s[100005];\n    scanf(\"%100000s\", s);\n    // write your solution here\n    return 0;\n}\n",
+      "cpp": "#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    string s;\n    cin >> s;\n    // write your solution here\n    return 0;\n}\n"
     },
     "reference_solution": {
       "language": "python",

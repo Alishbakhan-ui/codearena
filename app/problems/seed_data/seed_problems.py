@@ -11,7 +11,7 @@ import json, random
 
 random.seed(2026)  # deterministic output, so seeding twice gives identical data
 
-# ---------- starter code templates ----------
+# ---------- starter code templates (languages: python, c, cpp) ----------
 def starter(kind):
     py = {
         "two_ints": "a, b = map(int, input().split())\n# write your solution here\n",
@@ -19,19 +19,23 @@ def starter(kind):
         "one_string": "s = input().strip()\n# write your solution here\n",
         "int_array": "n = int(input())\narr = list(map(int, input().split()))\n# write your solution here\n",
     }[kind]
-    body = {
-        "two_ints": ("long long a, b;\n    cin >> a >> b;", "long a = sc.nextLong();\n        long b = sc.nextLong();"),
-        "one_int": ("long long n;\n    cin >> n;", "long n = sc.nextLong();"),
-        "one_string": ("string s;\n    cin >> s;", "String s = sc.next();"),
-        "int_array": ("int n;\n    cin >> n;\n    vector<long long> arr(n);\n    for (auto &x : arr) cin >> x;",
-                      "int n = sc.nextInt();\n        long[] arr = new long[n];\n        for (int i = 0; i < n; i++) arr[i] = sc.nextLong();"),
+    cpp_body = {
+        "two_ints": "long long a, b;\n    cin >> a >> b;",
+        "one_int": "long long n;\n    cin >> n;",
+        "one_string": "string s;\n    cin >> s;",
+        "int_array": "int n;\n    cin >> n;\n    vector<long long> arr(n);\n    for (auto &x : arr) cin >> x;",
     }[kind]
-    cpp = ("#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    " + body[0] +
+    c_body = {
+        "two_ints": "long long a, b;\n    scanf(\"%lld %lld\", &a, &b);",
+        "one_int": "long long n;\n    scanf(\"%lld\", &n);",
+        "one_string": "static char s[100005];\n    scanf(\"%100000s\", s);",
+        "int_array": "int n;\n    scanf(\"%d\", &n);\n    long long *arr = malloc(n * sizeof(long long));\n    for (int i = 0; i < n; i++) scanf(\"%lld\", &arr[i]);",
+    }[kind]
+    cpp = ("#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    " + cpp_body +
            "\n    // write your solution here\n    return 0;\n}\n")
-    java = ("import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n"
-            "        Scanner sc = new Scanner(System.in);\n        " + body[1] +
-            "\n        // write your solution here\n    }\n}\n")
-    return {"python": py, "cpp": cpp, "java": java}
+    c = ("#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n    " + c_body +
+         "\n    // write your solution here\n    return 0;\n}\n")
+    return {"python": py, "c": c, "cpp": cpp}
 
 # ---------- helpers to build inputs ----------
 def arr_in(a): return f"{len(a)}\n{' '.join(map(str, a))}\n"
