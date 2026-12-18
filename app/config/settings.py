@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "notifications",
     "dashboard",
     "problems",
+    "judge",
 ]
 
 MIDDLEWARE = [
@@ -92,6 +93,9 @@ CELERY_RESULT_BACKEND = REDIS_URL
 CELERY_WORKER_CONCURRENCY = env.int("CELERY_CONCURRENCY", default=2)
 CELERY_TIMEZONE = "Asia/Karachi"
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+# Judging tasks are long: each worker process takes one task at a time
+# instead of reserving several (which would make others wait behind it).
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
 # --- Auth -----------------------------------------------------------------
 AUTH_USER_MODEL = "accounts.User"

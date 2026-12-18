@@ -15,7 +15,10 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from accounts.permissions import role_required
 
-from .constants import MIN_HIDDEN_TEST_CASES, MIN_PUBLIC_TEST_CASES, Difficulty
+from judge.forms import TryCodeForm
+from judge.models import Submission
+
+from .constants import MIN_HIDDEN_TEST_CASES, MIN_PUBLIC_TEST_CASES, Difficulty, Language
 from .forms import ProblemForm, ReferenceSolutionForm, StarterCodeForm, TestCaseForm, TestCaseUploadForm
 from .models import Problem, ReferenceSolution, StarterCode, TestCase
 from .services import add_test_cases, mark_reference_check_outdated, next_test_case_order, run_reference_check
@@ -89,7 +92,10 @@ def problem_edit(request, pk):
     title = f"Edit: {problem.title}"
     form = ProblemForm(request.POST or None, instance=problem)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        problem = form.save(commit=False)
+        # Save only the fields that were edited, so a reference check that
+        # finishes in the background meanwhile is not overwritten.
+        problem.save(update_fields=[*form.changed_data, "updated_at"])
         if JUDGING_FIELDS & set(form.changed_data):
             _reference_check_changed(request, problem)
         messages.success(request, "Problem saved.")
@@ -97,7 +103,16 @@ def problem_edit(request, pk):
     return render(request, "problems/problem_form.html", {"form": form, "title": title, "problem": problem})
 
 
-def _render_detail(request, problem, upload_form=None, starter_form=None, reference_form=None):
+def _try_code_initial(problem, reference):
+    """Start the "Try code" box with the reference solution, or else the Python starter code."""
+    if reference is not None:
+        return {"language": reference.language, "code": reference.code}
+    starter = problem.starter_codes.filter(language=Language.PYTHON).first()
+    return {"language": Language.PYTHON, "code": starter.code if starter else ""}
+
+
+def render_problem_detail(request, problem, upload_form=None, starter_form=None, reference_form=None,
+                          try_form=None):
     """The detail page. Forms with errors can be passed in to show their messages."""
     reference = getattr(problem, "reference_solution", None)
     public_count, hidden_count = problem.count_test_cases()
@@ -125,6 +140,10 @@ def _render_detail(request, problem, upload_form=None, starter_form=None, refere
         "upload_form": upload_form or TestCaseUploadForm(),
         "starter_form": starter_form or StarterCodeForm(problem=problem),
         "reference_form": reference_form or ReferenceSolutionForm(instance=reference),
+        # While a check runs, its report holds a run_id (see services.run_reference_check).
+        "reference_check_running": "run_id" in problem.reference_check_report,
+        "try_form": try_form or TryCodeForm(initial=_try_code_initial(problem, reference)),
+        "recent_tries": Submission.objects.filter(problem=problem, user=request.user)[:5],
     }
     return render(request, "problems/problem_detail.html", context)
 
@@ -132,7 +151,7 @@ def _render_detail(request, problem, upload_form=None, starter_form=None, refere
 @teacher_or_admin
 def problem_detail(request, pk):
     problem = get_object_or_404(Problem.objects.select_related("created_by"), pk=pk)
-    return _render_detail(request, problem)
+    return render_problem_detail(request, problem)
 
 
 # --- Workflow buttons ----------------------------------------------------------
@@ -165,8 +184,8 @@ def problem_archive(request, pk):
 @require_POST
 def problem_reference_check(request, pk):
     problem = get_editable_problem(request, pk)
-    message = run_reference_check(problem)
-    messages.info(request, f"Reference check: {message}.")
+    message = run_reference_check(problem)  # Starts a Celery task and returns at once.
+    messages.info(request, f"Reference check: {message}")
     return redirect(_detail_url(problem, "reference-solution"))
 
 
@@ -220,7 +239,7 @@ def test_case_upload(request, pk):
     form = TestCaseUploadForm(request.POST, request.FILES)
     if not form.is_valid():
         messages.error(request, "The file was not uploaded. See the errors in the Test cases section.")
-        return _render_detail(request, problem, upload_form=form)
+        return render_problem_detail(request, problem, upload_form=form)
 
     add_test_cases(problem, form.test_cases, replace_existing=form.cleaned_data["replace_existing"])
     action = "Replaced all test cases with" if form.cleaned_data["replace_existing"] else "Added"
@@ -237,7 +256,7 @@ def starter_code_save(request, pk):
     problem = get_editable_problem(request, pk)
     form = StarterCodeForm(request.POST, problem=problem)
     if not form.is_valid():
-        return _render_detail(request, problem, starter_form=form)
+        return render_problem_detail(request, problem, starter_form=form)
 
     for language in form.fields:
         code = form.cleaned_data[language]
@@ -256,7 +275,7 @@ def reference_solution_save(request, pk):
     reference = getattr(problem, "reference_solution", None) or ReferenceSolution(problem=problem)
     form = ReferenceSolutionForm(request.POST, instance=reference)
     if not form.is_valid():
-        return _render_detail(request, problem, reference_form=form)
+        return render_problem_detail(request, problem, reference_form=form)
 
     form.save()
     if form.has_changed():

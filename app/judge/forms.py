@@ -1,0 +1,36 @@
+from django import forms
+
+from accounts.forms import BootstrapFormMixin
+from problems.constants import LANGUAGES, MAX_CODE_CHARS, MAX_TEST_DATA_CHARS
+from problems.test_case_json import normalize_newlines
+
+from .models import Submission
+
+
+class TryCodeForm(BootstrapFormMixin, forms.Form):
+    """The teacher's "Try code" box on the problem page."""
+
+    language = forms.ChoiceField(choices=LANGUAGES)
+    code = forms.CharField(
+        max_length=MAX_CODE_CHARS,
+        strip=False,
+        widget=forms.Textarea(attrs={"rows": 14, "class": "font-monospace", "spellcheck": "false"}),
+    )
+    custom_input = forms.CharField(
+        label="Custom input (optional, only used by Run)",
+        required=False,
+        strip=False,
+        max_length=MAX_TEST_DATA_CHARS,
+        widget=forms.Textarea(attrs={"rows": 4, "class": "font-monospace", "spellcheck": "false"}),
+    )
+    # Set by the button that was clicked: "run" or "submit".
+    kind = forms.ChoiceField(choices=Submission.Kind.choices)
+
+    def clean_code(self):
+        code = normalize_newlines(self.cleaned_data["code"])
+        if not code.strip():
+            raise forms.ValidationError("Write some code first.")
+        return code
+
+    def clean_custom_input(self):
+        return normalize_newlines(self.cleaned_data["custom_input"])
