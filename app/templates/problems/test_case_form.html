@@ -1,21 +1,22 @@
 {% extends "base.html" %}
 
 {% block title %}{{ title }}{% endblock %}
+{% block page_title %}Problems{% endblock %}
 
 {% block content %}
-  <div class="row justify-content-center">
-    <div class="col-lg-8">
-      <p class="mb-1"><a href="{% url 'problem_detail' problem.pk %}#test-cases">&larr; {{ problem.title }}</a></p>
-      <h1 class="h3 mb-3">{{ title }}</h1>
-      <div class="card">
-        <div class="card-body">
-          <form method="post" novalidate>
-            {% csrf_token %}
-            {% include "includes/form_fields.html" %}
+  <div class="mx-auto" style="max-width: 52rem;">
+    <a class="ca-back" href="{% url 'problem_detail' problem.pk %}#test-cases"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ problem.title }}</a>
+    <h1 class="ca-page-title mb-3">{{ title }}</h1>
+    <div class="card">
+      <div class="card-body p-4">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "includes/form_fields.html" %}
+          <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary">Save</button>
             <a class="btn btn-link" href="{% url 'problem_detail' problem.pk %}#test-cases">Cancel</a>
-          </form>
-        </div>
+          </div>
+        </form>
       </div>
     </div>
   </div>

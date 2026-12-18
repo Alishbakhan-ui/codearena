@@ -1,0 +1,3 @@
+{% with state=exam.time_status %}{% if state == "Open" %}<span class="ca-badge ca-badge-success"><i class="bi bi-broadcast" aria-hidden="true"></i>Open</span>
+{% elif state == "Upcoming" %}<span class="ca-badge ca-badge-info"><i class="bi bi-calendar-event" aria-hidden="true"></i>Upcoming</span>
+{% else %}<span class="ca-badge ca-badge-muted"><i class="bi bi-lock" aria-hidden="true"></i>{{ state }}</span>{% endif %}{% endwith %}

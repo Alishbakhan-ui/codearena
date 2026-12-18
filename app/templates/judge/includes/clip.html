@@ -1,0 +1,19 @@
+{% comment %}
+  Program text (input, output, stderr) in a small dark box, cut to 200 characters,
+  with a "Show all" toggle. The full view is capped at 10,000 characters so a huge
+  test input cannot make the page enormous. Optional: error=True (red text).
+  Everything is escaped by Django's autoescape (no |safe).
+{% endcomment %}<div class="ca-clip">
+  {% if text %}
+    <pre class="ca-out ca-clip-short{% if error %} is-error{% endif %}">{{ text|truncatechars:200 }}</pre>
+    {% if text|length > 200 %}
+      <details>
+        <summary><span class="ca-when-closed">Show all ({{ text|length }} characters)</span><span class="ca-when-open">Show less</span></summary>
+        <pre class="ca-out{% if error %} is-error{% endif %}">{{ text|truncatechars:10000 }}</pre>
+        {% if text|length > 10000 %}<div class="ca-clip-note">Cut at 10,000 characters.</div>{% endif %}
+      </details>
+    {% endif %}
+  {% else %}
+    <pre class="ca-out is-empty">(empty)</pre>
+  {% endif %}
+</div>

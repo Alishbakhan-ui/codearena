@@ -1,33 +1,39 @@
 {% extends "base.html" %}
 
 {% block title %}{{ title }}{% endblock %}
+{% block page_title %}Problems{% endblock %}
 
 {% block content %}
-  <div class="row justify-content-center">
-    <div class="col-lg-9">
-      <h1 class="h3 mb-3">{{ title }}</h1>
-      <form method="post" novalidate>
-        {% csrf_token %}
-        {% include "includes/form_errors.html" %}
+  <div class="mx-auto" style="max-width: 60rem;">
+    {% if problem %}
+      <a class="ca-back" href="{% url 'problem_detail' problem.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ problem.title }}</a>
+    {% else %}
+      <a class="ca-back" href="{% url 'problem_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Question bank</a>
+    {% endif %}
+    <h1 class="ca-page-title mb-3">{{ title }}</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_errors.html" %}
 
-        {% for group_title, fields in form.grouped_fields %}
-          <div class="card mb-3">
-            <div class="card-header">{{ group_title }}</div>
-            <div class="card-body">
-              {% for field in fields %}
-                {% include "includes/field.html" %}
-              {% endfor %}
-            </div>
+      {% for group_title, fields in form.grouped_fields %}
+        <div class="card mb-3">
+          <div class="card-header">{{ group_title }}</div>
+          <div class="card-body">
+            {% for field in fields %}
+              {% include "includes/field.html" %}
+            {% endfor %}
           </div>
-        {% endfor %}
+        </div>
+      {% endfor %}
 
+      <div class="d-flex gap-2">
         <button type="submit" class="btn btn-primary">Save</button>
         {% if problem %}
           <a class="btn btn-link" href="{% url 'problem_detail' problem.pk %}">Cancel</a>
         {% else %}
           <a class="btn btn-link" href="{% url 'problem_list' %}">Cancel</a>
         {% endif %}
-      </form>
-    </div>
+      </div>
+    </form>
   </div>
 {% endblock %}

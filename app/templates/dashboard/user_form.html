@@ -1,20 +1,22 @@
 {% extends "base.html" %}
 
 {% block title %}{{ title }}{% endblock %}
+{% block page_title %}Users{% endblock %}
 
 {% block content %}
-  <div class="row justify-content-center">
-    <div class="col-md-6">
-      <div class="card shadow-sm">
-        <div class="card-body p-4">
-          <h1 class="h4 mb-3">{{ title }}</h1>
-          <form method="post" novalidate>
-            {% csrf_token %}
-            {% include "includes/form_fields.html" %}
+  <div class="mx-auto" style="max-width: 40rem;">
+    <a class="ca-back" href="{% url 'user_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Users</a>
+    <h1 class="ca-page-title mb-3">{{ title }}</h1>
+    <div class="card">
+      <div class="card-body p-4">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "includes/form_fields.html" %}
+          <div class="d-flex gap-2">
             <button type="submit" class="btn btn-primary">Save</button>
             <a class="btn btn-link" href="{% url 'user_list' %}">Cancel</a>
-          </form>
-        </div>
+          </div>
+        </form>
       </div>
     </div>
   </div>

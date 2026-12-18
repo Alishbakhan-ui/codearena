@@ -1,0 +1,9 @@
+{% comment %}
+  Initials circle + name (+ optional `sub` line) for `person`. A deleted user (None) shows "(deleted user)".
+{% endcomment %}<span class="ca-person">
+  {% include "includes/avatar.html" with person=person size=size|default:"sm" %}
+  <span class="ca-min-0">
+    <span class="ca-person-name d-block">{% if person %}{{ person.display_name }}{% else %}(deleted user){% endif %}</span>
+    {% if sub %}<span class="ca-person-sub d-block">{{ sub }}</span>{% endif %}
+  </span>
+</span>

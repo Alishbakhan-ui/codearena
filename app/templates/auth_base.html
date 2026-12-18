@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% comment %}
+  Layout for the logged-out pages (login, admin login, register, password reset,
+  email verification): the CodeArena logo above one centred card.
+  Child templates fill `content` (inside the card) and may set `auth_width` to
+  "ca-auth-wide" for a wider card.
+{% endcomment %}
+
+{% block body %}
+  <div class="ca-auth">
+    <div class="ca-auth-top">
+      {% include "includes/theme_toggle.html" %}
+    </div>
+    <main class="ca-auth-main" id="main">
+      <div class="ca-auth-box {% block auth_width %}{% endblock %}">
+        <div class="ca-auth-logo">
+          <a class="ca-logo" href="{% url 'home' %}">
+            <span class="ca-logo-mark" aria-hidden="true"><i class="bi bi-code-slash"></i></span>CodeArena
+          </a>
+        </div>
+        {% include "includes/messages.html" %}
+        <div class="card ca-auth-card">
+          <div class="card-body">
+            {% block content %}{% endblock %}
+          </div>
+        </div>
+        {% block below_card %}{% endblock %}
+      </div>
+    </main>
+    <footer class="ca-footer text-center">CodeArena · Online Code Judge</footer>
+  </div>
+{% endblock %}

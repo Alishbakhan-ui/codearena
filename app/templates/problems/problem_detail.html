@@ -4,274 +4,374 @@
 {% block title %}{{ problem.title }}{% endblock %}
 
 {% block head %}
-  {# Reload every 3 seconds while the reference check runs in the background. #}
+  {# Reload every 3 seconds while the reference check runs in the background (the URL hash keeps the open tab). #}
   {% if reference_check_running %}<meta http-equiv="refresh" content="3">{% endif %}
 {% endblock %}
 
 {% block content %}
   {# ---------- Header and workflow buttons ---------- #}
-  <p class="mb-1"><a href="{% url 'problem_list' %}">&larr; Question bank</a></p>
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-    <div>
-      <h1 class="h3 mb-1">{{ problem.title }}</h1>
-      <div class="small text-muted">
+  <a class="ca-back" href="{% url 'problem_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Question bank</a>
+  <div class="ca-page-head mb-3">
+    <div class="ca-min-0">
+      <h1 class="ca-page-title">{{ problem.title }}</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        {% include "problems/includes/difficulty_pill.html" %}
         {% include "problems/includes/status_badge.html" %}
-        <span class="badge text-bg-info">{{ problem.get_difficulty_display }}</span>
-        {% for tag in problem.tag_list %}<span class="badge text-bg-light border">{{ tag }}</span>{% endfor %}
-        · slug: <code>{{ problem.slug }}</code>
-        · by {{ problem.created_by.display_name|default:"(deleted user)" }}
+        <span class="small text-muted ms-1">Reference check</span>
+        {% include "problems/includes/reference_badge.html" with ref_running=reference_check_running %}
+        {% for tag in problem.tag_list %}<span class="ca-badge ca-badge-tag">{{ tag }}</span>{% endfor %}
+      </div>
+      <div class="small text-muted mt-2">
+        <code>{{ problem.slug }}</code> · by {{ problem.created_by.display_name|default:"(deleted user)" }}
       </div>
     </div>
 
     {% if can_edit %}
-      <div class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary" href="{% url 'problem_edit' problem.pk %}">Edit problem</a>
+      <div class="ca-page-actions">
+        <a class="btn btn-outline-secondary" href="{% url 'problem_edit' problem.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit</a>
         {% if problem.status != "published" %}
-          <form method="post" action="{% url 'problem_publish' problem.pk %}">
+          <form method="post" action="{% url 'problem_publish' problem.pk %}" class="m-0">
             {% csrf_token %}
-            <button type="submit" class="btn btn-success" {% if publish_blockers %}disabled{% endif %}>Publish</button>
+            <button type="submit" class="btn btn-primary" {% if publish_blockers %}disabled title="See the checklist below"{% endif %}>
+              <i class="bi bi-send-check" aria-hidden="true"></i>Publish
+            </button>
           </form>
         {% endif %}
         {% if problem.status != "archived" %}
-          <form method="post" action="{% url 'problem_archive' problem.pk %}"
+          <form method="post" action="{% url 'problem_archive' problem.pk %}" class="m-0"
                 onsubmit="return confirm('Archive this problem? It can no longer be added to new tests.');">
             {% csrf_token %}
-            <button type="submit" class="btn btn-outline-secondary">Archive</button>
+            <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-archive" aria-hidden="true"></i>Archive</button>
           </form>
         {% endif %}
       </div>
     {% else %}
-      <span class="badge text-bg-light border">View only: this problem belongs to another teacher</span>
+      <span class="ca-badge ca-badge-muted"><i class="bi bi-eye" aria-hidden="true"></i>View only: this problem belongs to another teacher</span>
     {% endif %}
   </div>
 
   {% if can_edit and publish_blockers and problem.status != "published" %}
-    <div class="alert alert-secondary small">
-      <strong>Before publishing:</strong>
-      <ul class="mb-0">{% for reason in publish_blockers %}<li>{{ reason }}</li>{% endfor %}</ul>
+    <div class="alert alert-secondary" role="status">
+      <i class="ca-alert-icon bi bi-list-check" aria-hidden="true"></i>
+      <div class="ca-alert-text">
+        <strong>Before publishing:</strong>
+        <ul class="mb-0 mt-1">{% for reason in publish_blockers %}<li>{{ reason }}</li>{% endfor %}</ul>
+      </div>
     </div>
   {% endif %}
 
-  {# ---------- Settings summary ---------- #}
-  <div class="card mb-4">
-    <div class="card-body small">
-      <div class="row">
-        <div class="col-md-4">
-          Time limit: <strong>{{ problem.time_limit_ms }} ms</strong><br>
-          Memory limit: <strong>{{ problem.memory_limit_mb }} MB</strong><br>
-          Comparison: <strong>{{ problem.get_comparison_mode_display }}</strong>
-          {% if problem.comparison_mode == "float_tolerance" %}(±{{ problem.float_tolerance }}){% endif %}
+  {# ---------- Tabs. The open tab is kept in the URL hash (static/js/codearena.js). ---------- #}
+  {# A form shown again with errors opens its own tab. #}
+  <ul class="nav ca-tabs" role="tablist" data-ca-tabs
+      data-ca-initial-tab="{% if try_form.errors %}try-code{% elif upload_form.errors %}test-cases{% elif starter_form.errors %}starter-code{% elif reference_form.errors %}reference-solution{% endif %}">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="tab-statement" type="button" role="tab" data-bs-toggle="tab"
+              data-bs-target="#statement" aria-controls="statement" aria-selected="true">
+        <i class="bi bi-file-text" aria-hidden="true"></i>Statement
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-test-cases" type="button" role="tab" data-bs-toggle="tab"
+              data-bs-target="#test-cases" aria-controls="test-cases" aria-selected="false">
+        <i class="bi bi-list-check" aria-hidden="true"></i>Test cases
+        <span class="ca-tab-count">{{ public_count|add:hidden_count }}</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-code" type="button" role="tab" data-bs-toggle="tab"
+              data-bs-target="#starter-reference" aria-controls="starter-reference" aria-selected="false">
+        <i class="bi bi-code-square" aria-hidden="true"></i>Starter &amp; reference
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-try" type="button" role="tab" data-bs-toggle="tab"
+              data-bs-target="#try-code" aria-controls="try-code" aria-selected="false">
+        <i class="bi bi-play-circle" aria-hidden="true"></i>Try code
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    {# ================= Statement ================= #}
+    <div class="tab-pane active" id="statement" role="tabpanel" aria-labelledby="tab-statement" tabindex="0">
+      <div class="row g-3">
+        <div class="col-lg-8">
+          {# Markdown, sanitised with nh3 by the markdown filter. #}
+          <div class="card">
+            <div class="card-body ca-prose">
+              {{ problem.statement|markdown }}
+              {% if problem.input_format %}<h3>Input format</h3>{{ problem.input_format|markdown }}{% endif %}
+              {% if problem.output_format %}<h3>Output format</h3>{{ problem.output_format|markdown }}{% endif %}
+              {% if problem.constraints %}<h3>Constraints</h3>{{ problem.constraints|markdown }}{% endif %}
+            </div>
+          </div>
         </div>
-        <div class="col-md-4">
-          Marks: <strong>{{ problem.marks }}</strong><br>
-          Test cases / AI judge: <strong>{{ problem.test_weight_percent }}% / {{ problem.ai_weight_percent }}%</strong><br>
-          Public tests count: <strong>{{ problem.public_tests_count|yesno:"yes,no" }}</strong>
-        </div>
-        <div class="col-md-4">
-          Stop at first failure: <strong>{{ problem.stop_on_first_fail|yesno:"yes,no" }}</strong><br>
-          Last changed: <strong>{{ problem.updated_at|date:"Y-m-d H:i" }}</strong>
-        </div>
-      </div>
-      {% if problem.marking_notes %}
-        <hr>
-        <div><strong>Marking notes for the AI judge</strong> (not shown to students):</div>
-        <div class="text-muted">{{ problem.marking_notes|linebreaksbr }}</div>
-      {% endif %}
-    </div>
-  </div>
-
-  {# ---------- Statement preview (Markdown, sanitised with nh3) ---------- #}
-  <h2 class="h4" id="statement">Statement preview</h2>
-  <div class="card mb-4">
-    <div class="card-body">
-      {{ problem.statement|markdown }}
-      {% if problem.input_format %}<h3 class="h6 mt-3">Input format</h3>{{ problem.input_format|markdown }}{% endif %}
-      {% if problem.output_format %}<h3 class="h6 mt-3">Output format</h3>{{ problem.output_format|markdown }}{% endif %}
-      {% if problem.constraints %}<h3 class="h6 mt-3">Constraints</h3>{{ problem.constraints|markdown }}{% endif %}
-    </div>
-  </div>
-
-  {# ---------- Test cases (teacher/admin only: includes hidden data) ---------- #}
-  <div class="d-flex justify-content-between align-items-center">
-    <h2 class="h4 mb-0" id="test-cases">Test cases</h2>
-    {% if can_edit %}<a class="btn btn-sm btn-primary" href="{% url 'test_case_create' problem.pk %}">Add test case</a>{% endif %}
-  </div>
-  <p class="small text-muted">{{ public_count }} public, {{ hidden_count }} hidden. Hidden test cases are never shown to students.</p>
-
-  {% for warning in test_case_warnings %}
-    <div class="alert alert-warning py-2 small mb-2">{{ warning }}</div>
-  {% endfor %}
-
-  <div class="table-responsive">
-    <table class="table table-sm table-bordered align-top bg-white">
-      <thead>
-        <tr><th>#</th><th>Input</th><th>Expected output</th><th>Hidden</th><th>Weight</th>{% if can_edit %}<th></th>{% endif %}</tr>
-      </thead>
-      <tbody>
-        {% for case in test_cases %}
-          <tr>
-            <td>{{ case.order }}</td>
-            <td><pre class="small mb-0">{{ case.input_data|truncatechars:300 }}</pre></td>
-            <td><pre class="small mb-0">{{ case.expected_output|truncatechars:300 }}</pre></td>
-            <td>{% if case.is_hidden %}<span class="badge text-bg-dark">hidden</span>{% else %}<span class="badge text-bg-info">public</span>{% endif %}</td>
-            <td>{{ case.weight }}</td>
-            {% if can_edit %}
-              <td class="text-nowrap">
-                <a class="btn btn-sm btn-outline-primary" href="{% url 'test_case_edit' problem.pk case.pk %}">Edit</a>
-                <form method="post" action="{% url 'test_case_delete' problem.pk case.pk %}" class="d-inline"
-                      onsubmit="return confirm('Delete test case #{{ case.order }}?');">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-                </form>
-              </td>
+        <div class="col-lg-4">
+          <div class="card">
+            <div class="card-header">Limits and scoring</div>
+            <dl class="ca-facts">
+              <div><dt>Time limit</dt><dd class="ca-num">{{ problem.time_limit_ms }} ms</dd></div>
+              <div><dt>Memory limit</dt><dd class="ca-num">{{ problem.memory_limit_mb }} MB</dd></div>
+              <div>
+                <dt>Comparison</dt>
+                <dd>{{ problem.get_comparison_mode_display }}{% if problem.comparison_mode == "float_tolerance" %} <span class="ca-num">(±{{ problem.float_tolerance }})</span>{% endif %}</dd>
+              </div>
+              <div><dt>Marks</dt><dd class="ca-num">{{ problem.marks }}</dd></div>
+              <div><dt>Test cases / AI judge</dt><dd class="ca-num">{{ problem.test_weight_percent }}% / {{ problem.ai_weight_percent }}%</dd></div>
+              <div><dt>Public tests count</dt><dd>{{ problem.public_tests_count|yesno:"Yes,No" }}</dd></div>
+              <div><dt>Stop at first failure</dt><dd>{{ problem.stop_on_first_fail|yesno:"Yes,No" }}</dd></div>
+              <div><dt>Last changed</dt><dd class="ca-num">{{ problem.updated_at|date:"Y-m-d H:i" }}</dd></div>
+            </dl>
+            {% if problem.marking_notes %}
+              <div class="card-body">
+                <div class="small fw-semibold mb-1">Marking notes for the AI judge <span class="text-muted fw-normal">(not shown to students)</span></div>
+                <div class="small text-muted">{{ problem.marking_notes|linebreaksbr }}</div>
+              </div>
             {% endif %}
-          </tr>
-        {% empty %}
-          <tr><td colspan="6" class="text-muted">No test cases yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  {% if can_edit %}
-    <div class="card mb-4">
-      <div class="card-header">Upload test cases from a JSON file</div>
-      <div class="card-body">
-        <p class="small text-muted mb-2">
-          The file must contain a list. <code>input</code>, <code>output</code> and <code>hidden</code> are required;
-          <code>weight</code> is optional (default 1). Nothing is saved if the file has any error.
-        </p>
-        <pre class="small bg-light p-2 border">[
-  {"input": "1 2\n", "output": "3\n", "hidden": false, "weight": 1},
-  {"input": "10 20\n", "output": "30\n", "hidden": true, "weight": 2}
-]</pre>
-        <form method="post" action="{% url 'test_case_upload' problem.pk %}" enctype="multipart/form-data" novalidate>
-          {% csrf_token %}
-          {% include "includes/form_fields.html" with form=upload_form %}
-          <button type="submit" class="btn btn-outline-primary">Upload</button>
-        </form>
+          </div>
+        </div>
       </div>
     </div>
-  {% endif %}
 
-  {# ---------- Starter code ---------- #}
-  <h2 class="h4" id="starter-code">Starter code</h2>
-  {% if can_edit %}
-    <div class="card mb-4">
-      <div class="card-body">
-        <p class="small text-muted">The code students start with. Leave a box empty for no starter code in that language.</p>
-        <form method="post" action="{% url 'starter_code_save' problem.pk %}" novalidate>
-          {% csrf_token %}
-          {% include "includes/form_fields.html" with form=starter_form %}
-          <button type="submit" class="btn btn-primary">Save starter code</button>
-        </form>
-      </div>
-    </div>
-  {% else %}
-    {% for starter in starter_codes %}
-      <h3 class="h6">{{ starter.get_language_display }}</h3>
-      <pre class="bg-white border p-2 small">{{ starter.code }}</pre>
-    {% empty %}
-      <p class="text-muted">No starter code.</p>
-    {% endfor %}
-  {% endif %}
-
-  {# ---------- Reference solution and check ---------- #}
-  <h2 class="h4" id="reference-solution">Reference solution</h2>
-  <div class="card mb-4">
-    <div class="card-body">
+    {# ================= Test cases (teacher/admin only: includes hidden data) ================= #}
+    <div class="tab-pane" id="test-cases" role="tabpanel" aria-labelledby="tab-test-cases" tabindex="0">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-          Reference check: {% include "problems/includes/reference_badge.html" %}
-          {% if problem.reference_checked_at %}
-            <span class="small text-muted">on {{ problem.reference_checked_at|date:"Y-m-d H:i" }}</span>
-          {% endif %}
-          {% if problem.reference_check_report.message %}
-            <div class="small text-muted mt-1">
-              {% if reference_check_running %}<span class="spinner-border spinner-border-sm"></span>{% endif %}
-              {{ problem.reference_check_report.message }}
-            </div>
-          {% endif %}
+          <span class="ca-badge ca-badge-info">{{ public_count }} public</span>
+          <span class="ca-badge ca-badge-ink">{{ hidden_count }} hidden</span>
+          <span class="small text-muted ms-2">Hidden test cases are never shown to students.</span>
         </div>
         {% if can_edit %}
-          <form method="post" action="{% url 'problem_reference_check' problem.pk %}">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-outline-dark"
-                    {% if not reference_solution or reference_check_running %}disabled{% endif %}>
-              Run reference check
-            </button>
-          </form>
+          <a class="btn btn-primary btn-sm" href="{% url 'test_case_create' problem.pk %}"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add test case</a>
         {% endif %}
       </div>
 
-      {% if problem.reference_check_report.compile_output %}
-        <pre class="small bg-light border p-2">{{ problem.reference_check_report.compile_output }}</pre>
-      {% endif %}
-      {% if problem.reference_check_report.tests %}
-        <details class="mb-3">
-          <summary class="small">Result per test case</summary>
-          <table class="table table-sm small mt-2 mb-0">
-            <thead><tr><th>#</th><th>Hidden</th><th>Verdict</th><th>Time</th></tr></thead>
-            <tbody>
-              {% for test in problem.reference_check_report.tests %}
-                <tr>
-                  <td>{{ test.order }}</td>
-                  <td>{{ test.hidden|yesno:"yes,no" }}</td>
-                  <td>{% include "judge/includes/verdict_badge.html" with verdict=test.verdict %}</td>
-                  <td>{{ test.time_ms }} ms</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </details>
-      {% endif %}
+      {% for warning in test_case_warnings %}
+        <div class="alert alert-warning py-2">
+          <i class="ca-alert-icon bi bi-exclamation-triangle" aria-hidden="true"></i>
+          <div class="ca-alert-text">{{ warning }}</div>
+        </div>
+      {% endfor %}
+
+      <div class="card ca-table-card mb-4">
+        {% if test_cases %}
+          <div class="table-responsive">
+            <table class="table ca-table ca-fixed-table align-top">
+              <colgroup>
+                <col style="width: 3.5rem"><col><col><col style="width: 7rem"><col style="width: 5rem">
+                {% if can_edit %}<col style="width: 10rem">{% endif %}
+              </colgroup>
+              <thead>
+                <tr><th>#</th><th>Input</th><th>Expected output</th><th>Visibility</th><th>Weight</th>{% if can_edit %}<th class="text-end">Actions</th>{% endif %}</tr>
+              </thead>
+              <tbody>
+                {% for case in test_cases %}
+                  <tr>
+                    <td class="ca-num fw-semibold">{{ case.order }}</td>
+                    <td>{% include "judge/includes/clip.html" with text=case.input_data error=False %}</td>
+                    <td>{% include "judge/includes/clip.html" with text=case.expected_output error=False %}</td>
+                    <td>{% if case.is_hidden %}<span class="ca-badge ca-badge-ink">Hidden</span>{% else %}<span class="ca-badge ca-badge-info">Public</span>{% endif %}</td>
+                    <td class="ca-num">{{ case.weight }}</td>
+                    {% if can_edit %}
+                      <td class="text-end ca-nowrap">
+                        <a class="btn btn-sm btn-outline-secondary" href="{% url 'test_case_edit' problem.pk case.pk %}">Edit</a>
+                        <form method="post" action="{% url 'test_case_delete' problem.pk case.pk %}" class="d-inline"
+                              onsubmit="return confirm('Delete test case #{{ case.order }}?');">
+                          {% csrf_token %}
+                          <button type="submit" class="btn btn-sm btn-outline-danger" aria-label="Delete test case {{ case.order }}"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                        </form>
+                      </td>
+                    {% endif %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "includes/empty_state.html" with icon="list-check" text="No test cases yet." %}
+        {% endif %}
+      </div>
 
       {% if can_edit %}
-        <form method="post" action="{% url 'reference_solution_save' problem.pk %}" novalidate>
-          {% csrf_token %}
-          {% include "includes/form_fields.html" with form=reference_form %}
-          <button type="submit" class="btn btn-primary">Save reference solution</button>
-        </form>
-      {% elif reference_solution %}
-        <h3 class="h6">{{ reference_solution.get_language_display }}</h3>
-        <pre class="bg-white border p-2 small mb-0">{{ reference_solution.code }}</pre>
-      {% else %}
-        <p class="text-muted mb-0">No reference solution yet.</p>
+        <div class="card">
+          <div class="card-header"><i class="bi bi-filetype-json me-1" aria-hidden="true"></i>Upload test cases from a JSON file</div>
+          <div class="card-body">
+            <p class="small text-muted mb-2">
+              The file must contain a list. <code>input</code>, <code>output</code> and <code>hidden</code> are required;
+              <code>weight</code> is optional (default 1). Nothing is saved if the file has any error.
+            </p>
+            <pre class="ca-code mb-3">[
+  {"input": "1 2\n", "output": "3\n", "hidden": false, "weight": 1},
+  {"input": "10 20\n", "output": "30\n", "hidden": true, "weight": 2}
+]</pre>
+            <form method="post" action="{% url 'test_case_upload' problem.pk %}" enctype="multipart/form-data" novalidate>
+              {% csrf_token %}
+              {% include "includes/form_fields.html" with form=upload_form %}
+              <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-upload" aria-hidden="true"></i>Upload</button>
+            </form>
+          </div>
+        </div>
       {% endif %}
     </div>
-  </div>
 
-  {# ---------- Try code (teachers/admins: tests the judge on this problem) ---------- #}
-  <h2 class="h4" id="try-code">Try code</h2>
-  <div class="card mb-4">
-    <div class="card-body">
-      <p class="small text-muted">
-        Runs code through the real judge. <strong>Run</strong> uses the public test cases (and your custom input);
-        <strong>Submit</strong> uses all test cases.
-      </p>
-      <form method="post" action="{% url 'try_code' problem.pk %}" novalidate>
-        {% csrf_token %}
-        {% include "includes/form_errors.html" with form=try_form %}
-        {% include "includes/field.html" with field=try_form.language %}
-        {% include "includes/field.html" with field=try_form.code %}
-        {% include "includes/field.html" with field=try_form.custom_input %}
-        <button type="submit" name="kind" value="run" class="btn btn-outline-primary">Run (public tests)</button>
-        <button type="submit" name="kind" value="submit" class="btn btn-primary">Submit (all tests)</button>
-      </form>
+    {# ================= Starter code and reference solution ================= #}
+    <div class="tab-pane" id="starter-reference" role="tabpanel" aria-labelledby="tab-code" tabindex="0">
+      <div class="row g-3">
+        <div class="col-xl-6">
+          <div class="card h-100" id="starter-code">
+            <div class="ca-card-head">
+              <div>
+                <h2>Starter code</h2>
+                <div class="ca-card-sub">The code students start with.</div>
+              </div>
+            </div>
+            <div class="card-body">
+              {% if can_edit %}
+                <p class="small text-muted">Leave a box empty for no starter code in that language.</p>
+                <form method="post" action="{% url 'starter_code_save' problem.pk %}" novalidate>
+                  {% csrf_token %}
+                  {% include "includes/form_fields.html" with form=starter_form %}
+                  <button type="submit" class="btn btn-primary">Save starter code</button>
+                </form>
+              {% else %}
+                {% for starter in starter_codes %}
+                  <h3 class="h6 mt-2">{{ starter.get_language_display }}</h3>
+                  <pre class="ca-code mb-3">{{ starter.code }}</pre>
+                {% empty %}
+                  {% include "includes/empty_state.html" with icon="code-slash" text="No starter code." %}
+                {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
 
-      {% if recent_tries %}
-        <h3 class="h6 mt-4">Your recent tries</h3>
-        <ul class="list-unstyled small mb-0">
-          {% for submission in recent_tries %}
-            <li>
-              <a href="{% url 'teacher_submission_detail' submission.pk %}">#{{ submission.pk }}</a>
-              {{ submission.get_kind_display }} · {{ submission.get_language_display }} ·
-              {% if submission.verdict %}{% include "judge/includes/verdict_badge.html" with verdict=submission.verdict %}{% else %}{{ submission.get_status_display }}{% endif %}
-              · {{ submission.created_at|date:"H:i:s" }}
-            </li>
-          {% endfor %}
-        </ul>
-      {% endif %}
+        <div class="col-xl-6">
+          <div class="card h-100" id="reference-solution">
+            <div class="ca-card-head">
+              <div>
+                <h2>Reference solution</h2>
+                <div class="ca-card-sub">Used to check the test cases before publishing.</div>
+              </div>
+              {% if can_edit %}
+                <form method="post" action="{% url 'problem_reference_check' problem.pk %}" class="m-0">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-secondary btn-sm"
+                          {% if not reference_solution or reference_check_running %}disabled{% endif %}>
+                    <i class="bi bi-play" aria-hidden="true"></i>Run reference check
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+            <div class="card-body">
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <span class="small fw-semibold">Reference check</span>
+                {% include "problems/includes/reference_badge.html" with ref_running=reference_check_running %}
+                {% if problem.reference_checked_at %}
+                  <span class="small text-muted ca-num">on {{ problem.reference_checked_at|date:"Y-m-d H:i" }}</span>
+                {% endif %}
+              </div>
+              {% if problem.reference_check_report.message %}
+                <p class="small text-muted">{{ problem.reference_check_report.message }}</p>
+              {% endif %}
+
+              {% if problem.reference_check_report.compile_output %}
+                <pre class="ca-code mb-3">{{ problem.reference_check_report.compile_output }}</pre>
+              {% endif %}
+              {% if problem.reference_check_report.tests %}
+                <details class="mb-3">
+                  <summary class="small fw-semibold">Result per test case</summary>
+                  <div class="table-responsive mt-2">
+                    <table class="table table-sm ca-table">
+                      <thead><tr><th>#</th><th>Visibility</th><th>Verdict</th><th class="text-end">Time</th></tr></thead>
+                      <tbody>
+                        {% for test in problem.reference_check_report.tests %}
+                          <tr>
+                            <td class="ca-num">{{ test.order }}</td>
+                            <td>{{ test.hidden|yesno:"Hidden,Public" }}</td>
+                            <td>{% include "judge/includes/verdict_badge.html" with verdict=test.verdict verdict_status=None %}</td>
+                            <td class="text-end ca-num">{{ test.time_ms }} ms</td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              {% endif %}
+
+              {% if can_edit %}
+                <form method="post" action="{% url 'reference_solution_save' problem.pk %}" novalidate>
+                  {% csrf_token %}
+                  {% include "includes/form_fields.html" with form=reference_form %}
+                  <button type="submit" class="btn btn-primary">Save reference solution</button>
+                </form>
+              {% elif reference_solution %}
+                <h3 class="h6">{{ reference_solution.get_language_display }}</h3>
+                <pre class="ca-code">{{ reference_solution.code }}</pre>
+              {% else %}
+                {% include "includes/empty_state.html" with icon="code-slash" text="No reference solution yet." %}
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# ================= Try code (teachers/admins: tests the judge on this problem) ================= #}
+    <div class="tab-pane" id="try-code" role="tabpanel" aria-labelledby="tab-try" tabindex="0">
+      <div class="row g-3">
+        <div class="col-xl-8">
+          <div class="card">
+            <div class="ca-card-head">
+              <div>
+                <h2>Try code</h2>
+                <div class="ca-card-sub">
+                  Runs code through the real judge. <strong>Run</strong> uses the public test cases (and your custom input);
+                  <strong>Submit</strong> uses all test cases.
+                </div>
+              </div>
+            </div>
+            <div class="card-body">
+              {# The language choice is remembered in the browser (static/js/codearena.js). #}
+              <form method="post" action="{% url 'try_code' problem.pk %}" novalidate
+                    data-ca-remember-language="{% if try_form.is_bound %}keep{% else %}restore{% endif %}">
+                {% csrf_token %}
+                {% include "includes/form_errors.html" with form=try_form %}
+                <div style="max-width: 16rem;">
+                  {% include "includes/field.html" with field=try_form.language %}
+                </div>
+                {% include "includes/field.html" with field=try_form.code %}
+                {% include "includes/field.html" with field=try_form.custom_input %}
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="submit" name="kind" value="run" class="btn btn-outline-secondary"><i class="bi bi-play" aria-hidden="true"></i>Run (public tests)</button>
+                  <button type="submit" name="kind" value="submit" class="btn btn-primary"><i class="bi bi-send" aria-hidden="true"></i>Submit (all tests)</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-4">
+          <div class="card">
+            <div class="ca-card-head"><h2>Your recent tries</h2></div>
+            {% if recent_tries %}
+              <ul class="ca-list">
+                {% for submission in recent_tries %}
+                  <li>
+                    <div class="ca-min-0">
+                      <a class="fw-semibold" href="{% url 'teacher_submission_detail' submission.pk %}">#{{ submission.pk }}</a>
+                      <span class="small text-muted">{{ submission.get_kind_display }}</span>
+                      <div class="small text-muted">{{ submission.get_language_display }} · <span class="ca-num">{{ submission.created_at|date:"H:i:s" }}</span></div>
+                    </div>
+                    {% include "judge/includes/verdict_badge.html" with verdict=submission.verdict verdict_status=submission.status %}
+                  </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              {% include "includes/empty_state.html" with icon="play-circle" text="No tries yet." %}
+            {% endif %}
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 {% endblock %}

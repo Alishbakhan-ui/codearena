@@ -3,64 +3,72 @@
 {% block title %}Question bank{% endblock %}
 
 {% block content %}
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Question bank</h1>
-    <a class="btn btn-primary" href="{% url 'problem_create' %}">New problem</a>
+  <div class="ca-page-head">
+    <div>
+      <h1 class="ca-page-title">Question bank</h1>
+      <p class="ca-page-sub">Every problem. You can edit the ones you created.</p>
+    </div>
+    <div class="ca-page-actions">
+      <a class="btn btn-primary" href="{% url 'problem_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i>New problem</a>
+    </div>
   </div>
 
-  <form method="get" class="row g-2 mb-3">
-    <div class="col-auto">
-      <select name="status" class="form-select">
-        <option value="">All statuses</option>
-        {% for value, label in statuses %}
-          <option value="{{ value }}" {% if value == selected_status %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-auto">
-      <select name="difficulty" class="form-select">
-        <option value="">All difficulties</option>
-        {% for value, label in difficulties %}
-          <option value="{{ value }}" {% if value == selected_difficulty %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="col-auto">
-      <button type="submit" class="btn btn-outline-secondary">Filter</button>
-      <a class="btn btn-link" href="{% url 'problem_list' %}">Clear</a>
-    </div>
-  </form>
+  {# Filter pills: simple GET links that keep the other filter. #}
+  <div class="ca-filter-row">
+    <nav class="ca-pills" aria-label="Filter by status">
+      <a class="ca-pill {% if not selected_status %}active{% endif %}"
+         href="?{% if selected_difficulty %}difficulty={{ selected_difficulty }}{% endif %}">All statuses</a>
+      {% for value, label in statuses %}
+        <a class="ca-pill {% if value == selected_status %}active{% endif %}"
+           href="?status={{ value }}{% if selected_difficulty %}&amp;difficulty={{ selected_difficulty }}{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <nav class="ca-pills" aria-label="Filter by difficulty">
+      <a class="ca-pill {% if not selected_difficulty %}active{% endif %}"
+         href="?{% if selected_status %}status={{ selected_status }}{% endif %}">Any difficulty</a>
+      {% for value, label in difficulties %}
+        <a class="ca-pill {% if value == selected_difficulty %}active{% endif %}"
+           href="?difficulty={{ value }}{% if selected_status %}&amp;status={{ selected_status }}{% endif %}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
 
-  <div class="table-responsive">
-    <table class="table table-striped align-middle bg-white">
-      <thead>
-        <tr>
-          <th>Title</th><th>Difficulty</th><th>Status</th>
-          <th class="text-center">Public tests</th><th class="text-center">Hidden tests</th>
-          <th>Reference check</th><th>Created by</th><th class="text-end">Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for problem, can_edit in rows %}
-          <tr>
-            <td><a href="{% url 'problem_detail' problem.pk %}">{{ problem.title }}</a></td>
-            <td>{{ problem.get_difficulty_display }}</td>
-            <td>{% include "problems/includes/status_badge.html" %}</td>
-            <td class="text-center">{{ problem.public_count }}</td>
-            <td class="text-center">{{ problem.hidden_count }}</td>
-            <td>{% include "problems/includes/reference_badge.html" %}</td>
-            <td class="small">{{ problem.created_by.display_name|default:"–" }}</td>
-            <td class="text-end text-nowrap">
-              <a class="btn btn-sm btn-outline-secondary" href="{% url 'problem_detail' problem.pk %}">View</a>
-              {% if can_edit %}
-                <a class="btn btn-sm btn-outline-primary" href="{% url 'problem_edit' problem.pk %}">Edit</a>
-              {% endif %}
-            </td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="8" class="text-muted">No problems match these filters.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="card ca-table-card">
+    {% if rows %}
+      <div class="table-responsive">
+        <table class="table ca-table align-middle">
+          <thead>
+            <tr>
+              <th>Title</th><th>Difficulty</th><th>Status</th>
+              <th class="text-center">Public</th><th class="text-center">Hidden</th>
+              <th>Reference check</th><th>Created by</th><th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for problem, can_edit in rows %}
+              <tr>
+                <td><a class="ca-row-anchor" href="{% url 'problem_detail' problem.pk %}">{{ problem.title }}</a></td>
+                <td>{% include "problems/includes/difficulty_pill.html" %}</td>
+                <td>{% include "problems/includes/status_badge.html" %}</td>
+                <td class="text-center ca-num">{{ problem.public_count }}</td>
+                <td class="text-center ca-num">{{ problem.hidden_count }}</td>
+                <td>{% include "problems/includes/reference_badge.html" %}</td>
+                <td>{% include "includes/person.html" with person=problem.created_by sub=None %}</td>
+                <td class="text-end ca-nowrap">
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'problem_detail' problem.pk %}">View</a>
+                  {% if can_edit %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'problem_edit' problem.pk %}">Edit</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% elif selected_status or selected_difficulty %}
+      {% include "includes/empty_state.html" with icon="funnel" text="No problems match these filters." %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="journal-plus" text="No problems yet. Create the first one with New problem." %}
+    {% endif %}
   </div>
 {% endblock %}

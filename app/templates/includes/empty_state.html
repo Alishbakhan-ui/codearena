@@ -1,0 +1,5 @@
+{% comment %}Plain empty state: an `icon` (Bootstrap Icons name, without "bi-") and one line of `text`.{% endcomment %}
+<div class="ca-empty">
+  <i class="bi bi-{{ icon|default:'inbox' }}" aria-hidden="true"></i>
+  <p>{{ text }}</p>
+</div>

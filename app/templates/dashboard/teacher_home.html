@@ -3,27 +3,191 @@
 {% block title %}Teacher dashboard{% endblock %}
 
 {% block content %}
-  <h1 class="h3">Welcome, {{ user.display_name }}</h1>
-  <p class="text-muted">This is your teacher dashboard.</p>
+  {# ---------- Title, quick actions and filter pills ---------- #}
+  <div class="ca-page-head mb-3">
+    <div>
+      <h1 class="ca-page-title">My problems</h1>
+      <p class="ca-page-sub">Welcome back, {{ user.display_name }}.</p>
+    </div>
+    <div class="ca-page-actions">
+      <a class="btn btn-primary" href="{% url 'problem_create' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i>New problem</a>
+      <a class="btn btn-outline-secondary" href="{% url 'exam_create' %}"><i class="bi bi-clipboard-plus" aria-hidden="true"></i>New test</a>
+    </div>
+  </div>
 
-  <div class="row g-3">
-    <div class="col-md-6">
-      <div class="card h-100">
-        <div class="card-body">
-          <h2 class="h5">Problems</h2>
-          <p class="text-muted small">The question bank: write problems, add test cases and publish them.</p>
-          <a class="btn btn-primary" href="{% url 'problem_list' %}">Open question bank</a>
-          <a class="btn btn-outline-primary" href="{% url 'problem_create' %}">New problem</a>
+  <nav class="ca-pills mb-4" aria-label="Filter problems">
+    {% for key, label, count in filters %}
+      <a class="ca-pill {% if key == selected_filter %}active{% endif %}"
+         href="{% if key == 'all' %}{% url 'teacher_home' %}{% else %}?show={{ key }}{% endif %}"
+         {% if key == selected_filter %}aria-current="page"{% endif %}>
+        {{ label }} <span class="ca-pill-count">{{ count }}</span>
+      </a>
+    {% endfor %}
+  </nav>
+
+  {# ---------- Stat cards ---------- #}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-top"><span class="ca-stat-label">Problems</span><span class="ca-stat-icon"><i class="bi bi-journal-code" aria-hidden="true"></i></span></div>
+        <div class="ca-stat-value">{{ stats.published }}<span class="text-muted fs-6 fw-semibold"> / {{ stats.draft }}</span></div>
+        <div class="ca-stat-sub">published / draft</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-top"><span class="ca-stat-label">Tests</span><span class="ca-stat-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span></div>
+        <div class="ca-stat-value">{{ stats.tests }}</div>
+        <div class="ca-stat-sub"><a href="{% url 'exam_list' %}">View my tests</a></div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-top"><span class="ca-stat-label">Submissions today</span><span class="ca-stat-icon"><i class="bi bi-send" aria-hidden="true"></i></span></div>
+        <div class="ca-stat-value">{{ stats.submissions_today }}</div>
+        <div class="ca-stat-sub">on your problems</div>
+      </div></div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-top"><span class="ca-stat-label">Pass rate</span><span class="ca-stat-icon"><i class="bi bi-check2-circle" aria-hidden="true"></i></span></div>
+        <div class="ca-stat-value">{% if stats.pass_rate is not None %}{{ stats.pass_rate }}%{% else %}–{% endif %}</div>
+        <div class="ca-stat-sub">
+          {% if stats.judged_week %}AC of {{ stats.judged_week }} judged, last 7 days{% else %}No judged submissions in 7 days{% endif %}
         </div>
+      </div></div>
+    </div>
+  </div>
+
+  {# ---------- Problem cards ---------- #}
+  {% if problems %}
+    <div class="row g-3 mb-4">
+      {% for problem in problems %}
+        <div class="col-md-6 col-xl-4">
+          <div class="card ca-problem-card h-100">
+            <div class="card-body">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                {% include "problems/includes/difficulty_pill.html" %}
+                {% include "problems/includes/status_badge.html" %}
+                {% if problem.attention_reasons %}
+                  <span class="ca-badge ca-badge-warn ms-auto" title="{{ problem.attention_reasons|join:', ' }}">
+                    <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Needs attention
+                  </span>
+                {% endif %}
+              </div>
+              <h2 class="ca-problem-title"><a href="{% url 'problem_detail' problem.pk %}">{{ problem.title }}</a></h2>
+              <div class="ca-problem-meta">
+                {{ problem.marks }} marks · {{ problem.time_limit_ms }} ms · {{ problem.hidden_count }} hidden test{{ problem.hidden_count|pluralize }}
+              </div>
+
+              <div class="ca-problem-progress">
+                {% if problem.tried_count %}
+                  <div class="ca-progress-label">
+                    <span><strong class="ca-num">{{ problem.solved_count }}</strong> of <strong class="ca-num">{{ problem.tried_count }}</strong> students solved</span>
+                    <span class="ca-num text-muted">{{ problem.solved_percent }}%</span>
+                  </div>
+                  <div class="progress" role="progressbar" aria-label="Students who solved {{ problem.title }}"
+                       aria-valuenow="{{ problem.solved_percent }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" style="width: {{ problem.solved_percent }}%"></div>
+                  </div>
+                {% else %}
+                  <div class="ca-progress-label text-muted"><span>No submissions yet</span></div>
+                  <div class="progress" aria-hidden="true"><div class="progress-bar" style="width: 0%"></div></div>
+                {% endif %}
+              </div>
+            </div>
+            <div class="card-footer d-flex justify-content-end">
+              <a class="btn btn-outline-secondary btn-sm" href="{% url 'problem_detail' problem.pk %}">
+                Open <i class="bi bi-arrow-right" aria-hidden="true"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card mb-4">
+      {% if selected_filter == "all" %}
+        {% include "includes/empty_state.html" with icon="journal-plus" text="You have no problems yet. Create your first one with New problem." %}
+      {% elif selected_filter == "attention" %}
+        {% include "includes/empty_state.html" with icon="check2-circle" text="No problems need attention." %}
+      {% else %}
+        {% include "includes/empty_state.html" with icon="funnel" text="No problems match this filter." %}
+      {% endif %}
+    </div>
+  {% endif %}
+
+  {# ---------- Recent submissions + Needs attention ---------- #}
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card ca-table-card">
+        <div class="ca-card-head">
+          <div>
+            <h2>Recent submissions</h2>
+            <div class="ca-card-sub">The last 10 on your problems</div>
+          </div>
+        </div>
+        {% if recent_submissions %}
+          <div class="table-responsive">
+            <table class="table ca-table align-middle">
+              <thead>
+                <tr><th>User</th><th>Problem</th><th>Language</th><th>Verdict</th><th class="text-end">Score</th><th class="text-end">Time</th></tr>
+              </thead>
+              <tbody>
+                {% for submission in recent_submissions %}
+                  <tr>
+                    <td>{% include "includes/person.html" with person=submission.user sub=None %}</td>
+                    <td>
+                      {# Teachers may open their own tries; student submission pages come in a later task. #}
+                      {% if submission.user_id == user.pk %}
+                        <a class="ca-row-anchor" href="{% url 'teacher_submission_detail' submission.pk %}">{{ submission.problem.title }}</a>
+                      {% else %}
+                        {{ submission.problem.title }}
+                      {% endif %}
+                      <div class="small text-muted ca-num">#{{ submission.pk }} · {{ submission.get_kind_display }}</div>
+                    </td>
+                    <td class="ca-nowrap">{{ submission.get_language_display }}</td>
+                    <td>{% include "judge/includes/verdict_badge.html" with verdict=submission.verdict verdict_status=submission.status %}</td>
+                    <td class="text-end ca-num ca-nowrap">
+                      {% if submission.test_score is not None %}{{ submission.test_score|floatformat:"-1" }} / {{ submission.problem.marks }}{% else %}–{% endif %}
+                    </td>
+                    <td class="text-end text-muted ca-nowrap" title="{{ submission.created_at|date:'Y-m-d H:i:s' }}">{{ submission.created_at|timesince }} ago</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "includes/empty_state.html" with icon="send" text="No submissions on your problems yet." %}
+        {% endif %}
       </div>
     </div>
-    <div class="col-md-6">
-      <div class="card h-100">
-        <div class="card-body">
-          <h2 class="h5">Tests</h2>
-          <p class="text-muted small">Group published problems into timed tests for your students.</p>
-          <a class="btn btn-primary" href="{% url 'exam_list' %}">My tests</a>
-          <a class="btn btn-outline-primary" href="{% url 'exam_create' %}">New test</a>
+
+    <div class="col-lg-4">
+      <div class="ca-highlight" data-bs-theme="dark">
+        <div class="ca-hl-body">
+          <h2 class="ca-hl-title"><i class="bi bi-exclamation-diamond" aria-hidden="true"></i>Needs attention</h2>
+          {% if attention %}
+            <p class="ca-hl-sub">Problems without a hidden test case or a passed reference check.</p>
+            <ul class="ca-hl-list">
+              {% for problem in attention %}
+                <li>
+                  <div class="ca-min-0">
+                    <div class="ca-hl-item-title">{{ problem.title }}</div>
+                    <div class="ca-hl-reason">{{ problem.attention_reasons|join:" · " }}</div>
+                  </div>
+                  <a class="ca-fix-link" href="{% url 'problem_detail' problem.pk %}#{{ problem.fix_section }}">
+                    Fix <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                  </a>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div class="ca-hl-done">
+              <i class="bi bi-check-circle" aria-hidden="true"></i>
+              <span>All problems are ready.</span>
+            </div>
+          {% endif %}
         </div>
       </div>
     </div>

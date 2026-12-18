@@ -1,7 +1,4 @@
-{% if problem.reference_check_status == "passed" %}
-  <span class="badge text-bg-success">Passed</span>
-{% elif problem.reference_check_status == "failed" %}
-  <span class="badge text-bg-danger">Failed</span>
-{% else %}
-  <span class="badge text-bg-light border">Not checked</span>
-{% endif %}
+{% comment %}Reference check state of `problem`. Optional `ref_running`: a check is in progress.{% endcomment %}{% if ref_running %}<span class="ca-verdict ca-v-pending" title="Reference check running"><span class="spinner-border" aria-hidden="true"></span>Checking</span>
+{% elif problem.reference_check_status == "passed" %}<span class="ca-badge ca-badge-success" title="Reference check passed"><i class="bi bi-patch-check" aria-hidden="true"></i>Passed</span>
+{% elif problem.reference_check_status == "failed" %}<span class="ca-badge ca-badge-danger" title="Reference check failed"><i class="bi bi-x-circle" aria-hidden="true"></i>Failed</span>
+{% else %}<span class="ca-badge ca-badge-muted" title="Reference check not run yet">Not checked</span>{% endif %}

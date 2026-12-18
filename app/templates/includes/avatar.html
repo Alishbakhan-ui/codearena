@@ -1,0 +1,4 @@
+{% load ui %}{% comment %}
+  Initials in a circle for `person` (users have no photos), e.g. "TT" for Test Teacher.
+  Optional: size="sm" or "lg".
+{% endcomment %}<span class="ca-avatar ca-avatar-{{ person|avatar_tone }}{% if size %} ca-avatar-{{ size }}{% endif %}" aria-hidden="true">{{ person|initials }}</span>

@@ -1,7 +1,3 @@
-{% if problem.status == "published" %}
-  <span class="badge text-bg-success">Published</span>
-{% elif problem.status == "archived" %}
-  <span class="badge text-bg-secondary">Archived</span>
-{% else %}
-  <span class="badge text-bg-warning">Draft</span>
-{% endif %}
+{% if problem.status == "published" %}<span class="ca-badge ca-badge-success"><i class="bi bi-check2" aria-hidden="true"></i>Published</span>
+{% elif problem.status == "archived" %}<span class="ca-badge ca-badge-muted"><i class="bi bi-archive" aria-hidden="true"></i>Archived</span>
+{% else %}<span class="ca-badge ca-badge-warn"><i class="bi bi-pencil" aria-hidden="true"></i>Draft</span>{% endif %}
