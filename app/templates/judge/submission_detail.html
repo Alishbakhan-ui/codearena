@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Submission #{{ submission.pk }}{% endblock %}
+
+{% block head %}
+  {# Reload every 2 seconds until judging has finished. #}
+  {% if not submission.is_done %}<meta http-equiv="refresh" content="2">{% endif %}
+{% endblock %}
+
+{% block content %}
+  <p class="mb-1">
+    <a href="{% url 'problem_detail' submission.problem.pk %}#try-code">&larr; {{ submission.problem.title }}</a>
+  </p>
+  <h1 class="h3">Submission #{{ submission.pk }}</h1>
+  <p class="text-muted small">
+    {{ submission.get_kind_display }} · {{ submission.get_language_display }} · by {{ submission.user.display_name }}
+    · {{ submission.created_at|date:"Y-m-d H:i:s" }}
+    <br>Teacher view: hidden test case details are shown on this page.
+  </p>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row">
+        <div class="col-md-3">
+          Status:<br>
+          <strong>
+            {% if not submission.is_done %}<span class="spinner-border spinner-border-sm"></span>{% endif %}
+            {{ submission.get_status_display }}
+          </strong>
+        </div>
+        <div class="col-md-3">
+          Verdict:<br>
+          {% include "judge/includes/verdict_badge.html" with verdict=submission.verdict %}
+          {% if submission.verdict %}<span class="small">{{ submission.get_verdict_display }}</span>{% endif %}
+        </div>
+        <div class="col-md-2">Passed:<br><strong>{{ submission.passed_count }} of {{ submission.total_count }}</strong></div>
+        <div class="col-md-2">Max time:<br><strong>{{ submission.max_time_ms }} ms</strong></div>
+        <div class="col-md-2">
+          Test score:<br>
+          <strong>{% if submission.test_score is not None %}{{ submission.test_score }} / {{ submission.problem.marks }}{% else %}–{% endif %}</strong>
+        </div>
+      </div>
+      {% if submission.status == "internal_error" %}
+        <div class="alert alert-secondary small mt-3 mb-0">
+          The judge could not run this submission (a problem with Docker or the server, not with the code).
+          Check the worker logs: <code>docker compose logs worker</code>
+        </div>
+      {% endif %}
+      {% if submission.attempts > 1 %}
+        <p class="small text-muted mt-2 mb-0">Judged on attempt {{ submission.attempts }} (earlier attempts hit an internal error).</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if submission.compile_output %}
+    <h2 class="h5">Compiler output</h2>
+    <pre class="bg-white border p-2 small">{{ submission.compile_output }}</pre>
+  {% endif %}
+
+  {% if results %}
+    <h2 class="h5">Results per test case</h2>
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered align-top bg-white">
+        <thead>
+          <tr><th>Test</th><th>Verdict</th><th>Time</th><th>Exit code</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
+        </thead>
+        <tbody>
+          {% for result in results %}
+            <tr>
+              <td class="text-nowrap">
+                {% if result.is_custom_input %}
+                  Custom input
+                {% elif result.test_case %}
+                  #{{ result.test_case.order }}
+                  {% if result.is_hidden %}<span class="badge text-bg-dark">hidden</span>{% else %}<span class="badge text-bg-info">public</span>{% endif %}
+                {% else %}
+                  (deleted test case)
+                {% endif %}
+              </td>
+              <td>{% include "judge/includes/verdict_badge.html" with verdict=result.verdict %}</td>
+              <td class="text-nowrap">{{ result.time_ms }} ms</td>
+              <td>{{ result.exit_code|default_if_none:"–" }}</td>
+              <td><pre class="small mb-0">{% if result.is_custom_input %}{{ submission.custom_input|truncatechars:500 }}{% else %}{{ result.test_case.input_data|truncatechars:500 }}{% endif %}</pre></td>
+              <td><pre class="small mb-0">{{ result.test_case.expected_output|truncatechars:500 }}</pre></td>
+              <td><pre class="small mb-0">{{ result.actual_output|truncatechars:500 }}</pre></td>
+              <td><pre class="small mb-0 text-danger">{{ result.stderr|truncatechars:500 }}</pre></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if submission.total_count > results|length %}
+      <p class="small text-muted">Some test cases were not run because "stop at the first failed test case" is on for this problem.</p>
+    {% endif %}
+  {% endif %}
+
+  <h2 class="h5">Code</h2>
+  <pre class="bg-white border p-2 small">{{ submission.code }}</pre>
+{% endblock %}
