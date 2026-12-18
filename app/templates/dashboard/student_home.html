@@ -3,6 +3,40 @@
 {% block title %}Student dashboard{% endblock %}
 
 {% block content %}
-  <h1 class="h3">Welcome, {{ user.display_name }}</h1>
-  <p class="text-muted">This is your student dashboard. Problems to solve will appear here in a later version.</p>
+  <div class="ca-page-head">
+    <div class="d-flex align-items-center gap-3">
+      {% include "includes/avatar.html" with person=user size="lg" %}
+      <div>
+        <h1 class="ca-page-title">Welcome, {{ user.display_name }}</h1>
+        <p class="ca-page-sub">Your tests and results will show up here.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="card h-100">
+            <div class="ca-card-head"><h2>Upcoming tests</h2></div>
+            {% include "includes/empty_state.html" with icon="calendar-event" text="Nothing here yet." %}
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card h-100">
+            <div class="ca-card-head"><h2>Recent results</h2></div>
+            {% include "includes/empty_state.html" with icon="bar-chart" text="Nothing here yet." %}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="ca-highlight" data-bs-theme="dark">
+        <div class="ca-hl-body">
+          <h2 class="ca-hl-title"><i class="bi bi-hourglass-split" aria-hidden="true"></i>Next test</h2>
+          <p class="ca-hl-sub mb-0">Your next test will appear here.</p>
+        </div>
+      </div>
+    </div>
+  </div>
 {% endblock %}

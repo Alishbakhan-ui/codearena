@@ -1,78 +1,151 @@
-<!DOCTYPE html>
-<html lang="en">
+{% load static ui %}<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CodeArena{% endblock %} · CodeArena</title>
+  {# Set the colour mode before anything renders, so the page never flashes the wrong theme. #}
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem("codearena-theme"); } catch (e) {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-bs-theme", theme);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap">
   <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
         crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{% static 'css/codearena.css' %}">
   {% block head %}{% endblock %}
 </head>
-<body class="bg-light">
-  <nav class="navbar navbar-expand-md navbar-dark bg-dark mb-4">
-    <div class="container">
-      <a class="navbar-brand" href="{% url 'home' %}">CodeArena</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-              aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-
-      <div class="collapse navbar-collapse" id="mainNav">
-        <ul class="navbar-nav me-auto">
-          {% if user.is_authenticated %}
+<body>
+{% block body %}
+  {% if user.is_authenticated %}
+    {% with section=request.resolver_match.url_name|nav_section %}
+    <div class="ca-shell">
+      {# ---------- Sidebar (an offcanvas menu below the lg breakpoint) ---------- #}
+      <aside class="ca-sidebar">
+        <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="caSidebar" aria-labelledby="caSidebarLabel">
+          <div class="ca-sidebar-brand">
+            <a class="ca-logo" href="{% url 'home' %}" id="caSidebarLabel">
+              <span class="ca-logo-mark" aria-hidden="true"><i class="bi bi-code-slash"></i></span>CodeArena
+            </a>
+            <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#caSidebar"
+                    aria-label="Close menu"></button>
+          </div>
+          <nav class="offcanvas-body" aria-label="Main">
+            <div class="ca-nav-label">Menu</div>
             {% if user.role == "admin" %}
-              <li class="nav-item"><a class="nav-link" href="{% url 'manage_home' %}">Admin panel</a></li>
-              <li class="nav-item"><a class="nav-link" href="{% url 'user_list' %}">Users</a></li>
-              <li class="nav-item"><a class="nav-link" href="{% url 'problem_list' %}">Problems</a></li>
-              <li class="nav-item"><a class="nav-link" href="{% url 'exam_list' %}">Tests</a></li>
+              <a class="ca-nav-link {% if section == 'dashboard' %}active{% endif %}" href="{% url 'manage_home' %}"
+                 {% if section == 'dashboard' %}aria-current="page"{% endif %}>
+                <i class="bi bi-grid-1x2" aria-hidden="true"></i>Dashboard
+              </a>
+              <a class="ca-nav-link {% if section == 'users' %}active{% endif %}" href="{% url 'user_list' %}"
+                 {% if section == 'users' %}aria-current="page"{% endif %}>
+                <i class="bi bi-people" aria-hidden="true"></i>Users
+              </a>
               {% if user.is_staff %}
-                <li class="nav-item"><a class="nav-link" href="{% url 'admin:index' %}">Django admin</a></li>
+                <a class="ca-nav-link" href="{% url 'admin:index' %}">
+                  <i class="bi bi-sliders" aria-hidden="true"></i>Django admin
+                </a>
               {% endif %}
             {% elif user.role == "teacher" %}
-              <li class="nav-item"><a class="nav-link" href="{% url 'teacher_home' %}">Dashboard</a></li>
-              <li class="nav-item"><a class="nav-link" href="{% url 'problem_list' %}">Problems</a></li>
-              <li class="nav-item"><a class="nav-link" href="{% url 'exam_list' %}">Tests</a></li>
+              <a class="ca-nav-link {% if section == 'dashboard' %}active{% endif %}" href="{% url 'teacher_home' %}"
+                 {% if section == 'dashboard' %}aria-current="page"{% endif %}>
+                <i class="bi bi-grid-1x2" aria-hidden="true"></i>Dashboard
+              </a>
+              <a class="ca-nav-link {% if section == 'problems' %}active{% endif %}" href="{% url 'problem_list' %}"
+                 {% if section == 'problems' %}aria-current="page"{% endif %}>
+                <i class="bi bi-journal-code" aria-hidden="true"></i>Problems
+              </a>
+              <a class="ca-nav-link {% if section == 'tests' %}active{% endif %}" href="{% url 'exam_list' %}"
+                 {% if section == 'tests' %}aria-current="page"{% endif %}>
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i>Tests
+              </a>
             {% elif user.role == "student" %}
-              <li class="nav-item"><a class="nav-link" href="{% url 'student_home' %}">Dashboard</a></li>
+              <a class="ca-nav-link {% if section == 'dashboard' %}active{% endif %}" href="{% url 'student_home' %}"
+                 {% if section == 'dashboard' %}aria-current="page"{% endif %}>
+                <i class="bi bi-grid-1x2" aria-hidden="true"></i>Dashboard
+              </a>
             {% endif %}
-          {% endif %}
-        </ul>
+            <div class="ca-sidebar-foot">Signed in as {{ user.get_role_display|lower }}</div>
+          </nav>
+        </div>
+      </aside>
 
-        <ul class="navbar-nav align-items-md-center">
-          {% if user.is_authenticated %}
-            <li class="nav-item">
-              <span class="navbar-text me-3">{{ user.display_name }} ({{ user.get_role_display }})</span>
-            </li>
-            <li class="nav-item">
-              <form method="post" action="{% url 'logout' %}" class="d-inline">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-outline-light btn-sm">Log out</button>
-              </form>
-            </li>
-          {% else %}
-            <li class="nav-item"><a class="nav-link" href="{% url 'login' %}">Log in</a></li>
-            <li class="nav-item"><a class="nav-link" href="{% url 'register' %}">Register</a></li>
-          {% endif %}
-        </ul>
+      <div class="ca-main">
+        {# ---------- Top bar ---------- #}
+        <header class="ca-topbar">
+          <button type="button" class="ca-icon-btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#caSidebar"
+                  aria-controls="caSidebar" aria-label="Open menu">
+            <i class="bi bi-list" aria-hidden="true"></i>
+          </button>
+          <p class="ca-topbar-title">{% block page_title %}{{ section|section_title }}{% endblock %}</p>
+
+          <div class="ca-topbar-actions">
+            {% include "includes/theme_toggle.html" %}
+            <div class="ca-user">
+              {% include "includes/avatar.html" with person=user %}
+              <div class="d-none d-md-block ca-min-0">
+                <div class="ca-user-name">{{ user.display_name }}</div>
+                <div class="ca-user-role">{{ user.get_role_display }}</div>
+              </div>
+            </div>
+            <form method="post" action="{% url 'logout' %}" class="m-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-secondary btn-sm" aria-label="Log out">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="d-none d-sm-inline">Log out</span>
+              </button>
+            </form>
+          </div>
+        </header>
+
+        <main class="ca-content" id="main">
+    {% endwith %}
+  {% else %}
+    {# ---------- Logged out: simple top bar, centred content ---------- #}
+    <div class="ca-auth">
+      <div class="ca-auth-top">
+        <a class="ca-logo me-auto" href="{% url 'home' %}">
+          <span class="ca-logo-mark" aria-hidden="true"><i class="bi bi-code-slash"></i></span>CodeArena
+        </a>
+        <a class="btn btn-link btn-sm" href="{% url 'login' %}">Log in</a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'register' %}">Register</a>
+        {% include "includes/theme_toggle.html" %}
+      </div>
+      <main class="ca-auth-main" id="main">
+        <div class="ca-auth-box ca-auth-wide">
+  {% endif %}
+
+  {# The content block appears once, inside whichever frame was opened above. #}
+          {% include "includes/messages.html" %}
+          {% block content %}{% endblock %}
+
+  {% if user.is_authenticated %}
+        </main>
+        <footer class="ca-footer">CodeArena · Online Code Judge</footer>
       </div>
     </div>
-  </nav>
-
-  <main class="container">
-    {% for message in messages %}
-      <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-      </div>
-    {% endfor %}
-
-    {% block content %}{% endblock %}
-  </main>
+  {% else %}
+        </div>
+      </main>
+      <footer class="ca-footer text-center">CodeArena · Online Code Judge</footer>
+    </div>
+  {% endif %}
+{% endblock %}
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
           integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
           crossorigin="anonymous"></script>
+  <script src="{% static 'js/codearena.js' %}"></script>
 </body>
 </html>

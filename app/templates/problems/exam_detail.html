@@ -3,29 +3,33 @@
 {% block title %}{{ exam.title }}{% endblock %}
 
 {% block content %}
-  <p class="mb-1"><a href="{% url 'exam_list' %}">&larr; Tests</a></p>
-  <div class="d-flex justify-content-between align-items-start mb-3">
-    <div>
-      <h1 class="h3 mb-1">{{ exam.title }}</h1>
-      <span class="badge text-bg-info">{{ exam.time_status }}</span>
-      {% if exam.results_released %}<span class="badge text-bg-success">Results released</span>{% endif %}
+  <a class="ca-back" href="{% url 'exam_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Tests</a>
+  <div class="ca-page-head mb-3">
+    <div class="ca-min-0">
+      <h1 class="ca-page-title">{{ exam.title }}</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        {% include "problems/includes/exam_status_badge.html" %}
+        {% if exam.results_released %}<span class="ca-badge ca-badge-success">Results released</span>{% endif %}
+      </div>
     </div>
-    <a class="btn btn-outline-primary" href="{% url 'exam_edit' exam.pk %}">Edit test</a>
+    <div class="ca-page-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'exam_edit' exam.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit test</a>
+    </div>
   </div>
 
-  {% if exam.description %}<p>{{ exam.description|linebreaksbr }}</p>{% endif %}
+  {% if exam.description %}<p class="mb-4">{{ exam.description|linebreaksbr }}</p>{% endif %}
 
   <div class="row g-3 mb-4">
-    <div class="col-md-6">
+    <div class="col-lg-5">
       <div class="card h-100">
         <div class="card-header">Access</div>
         <div class="card-body">
-          <p class="mb-1">Access code:</p>
-          <p class="fs-3 font-monospace fw-bold mb-2">{{ exam.access_code }}</p>
+          <div class="small text-muted mb-1">Access code</div>
+          <div class="ca-access-code mb-3">{{ exam.access_code }}</div>
           <form method="post" action="{% url 'exam_regenerate_code' exam.pk %}"
                 onsubmit="return confirm('Create a new access code? The current code will stop working.');">
             {% csrf_token %}
-            <button type="submit" class="btn btn-sm btn-outline-warning">Regenerate code</button>
+            <button type="submit" class="btn btn-sm btn-outline-warning"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Regenerate code</button>
           </form>
           <p class="small mt-3 mb-0">
             Password: <strong>{% if exam.has_password %}set{% else %}none{% endif %}</strong>
@@ -34,50 +38,65 @@
         </div>
       </div>
     </div>
-    <div class="col-md-6">
+    <div class="col-lg-7">
       <div class="card h-100">
         <div class="card-header">Settings</div>
-        <div class="card-body small">
-          Opens: <strong>{{ exam.opens_at|date:"Y-m-d H:i" }}</strong><br>
-          Closes: <strong>{{ exam.closes_at|date:"Y-m-d H:i" }}</strong><br>
-          Duration: <strong>{{ exam.duration_minutes }} minutes</strong><br>
-          Languages: <strong>{{ exam.get_allowed_languages_display|join:", " }}</strong><br>
-          Submission limit per problem: <strong>{{ exam.max_submissions_per_problem }}</strong><br>
-          Scoring: <strong>{{ exam.get_scoring_mode_display }}</strong>,
-          counted: <strong>{{ exam.get_counted_submission_display }}</strong><br>
-          Penalty per wrong attempt: <strong>{{ exam.wrong_attempt_penalty }}%</strong>
-        </div>
+        <dl class="ca-facts">
+          <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|date:"Y-m-d H:i" }}</dd></div>
+          <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|date:"Y-m-d H:i" }}</dd></div>
+          <div><dt>Duration</dt><dd>{{ exam.duration_minutes }} minutes</dd></div>
+          <div><dt>Languages</dt><dd>{{ exam.get_allowed_languages_display|join:", " }}</dd></div>
+          <div><dt>Submission limit per problem</dt><dd class="ca-num">{{ exam.max_submissions_per_problem }}</dd></div>
+          <div><dt>Scoring</dt><dd>{{ exam.get_scoring_mode_display }}</dd></div>
+          <div><dt>Counted</dt><dd>{{ exam.get_counted_submission_display }}</dd></div>
+          <div><dt>Penalty per wrong attempt</dt><dd class="ca-num">{{ exam.wrong_attempt_penalty }}%</dd></div>
+        </dl>
       </div>
     </div>
   </div>
 
-  <h2 class="h5">Problems</h2>
-  <table class="table table-sm bg-white mb-4">
-    <thead><tr><th>#</th><th>Problem</th><th>Difficulty</th><th>Marks</th><th>Status</th></tr></thead>
-    <tbody>
-      {% for entry in exam_problems %}
-        <tr>
-          <td>{{ entry.order }}</td>
-          <td><a href="{% url 'problem_detail' entry.problem.pk %}">{{ entry.problem.title }}</a></td>
-          <td>{{ entry.problem.get_difficulty_display }}</td>
-          <td>{{ entry.problem.marks }}</td>
-          <td>{% include "problems/includes/status_badge.html" with problem=entry.problem %}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5" class="text-muted">No problems.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <h2 class="h5">Assigned students ({{ students|length }})</h2>
-  <ul class="list-group mb-4">
-    {% for student in students %}
-      <li class="list-group-item small">
-        {{ student.display_name }} <span class="text-muted">({{ student.email }})</span>
-        {% if not student.is_active %}<span class="badge text-bg-secondary">inactive</span>{% endif %}
-      </li>
-    {% empty %}
-      <li class="list-group-item small text-muted">No students assigned yet.</li>
-    {% endfor %}
-  </ul>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card ca-table-card">
+        <div class="ca-card-head"><h2>Problems</h2><span class="ca-card-sub">{{ exam_problems|length }} in this test</span></div>
+        {% if exam_problems %}
+          <div class="table-responsive">
+            <table class="table ca-table align-middle">
+              <thead><tr><th>#</th><th>Problem</th><th>Difficulty</th><th class="text-end">Marks</th><th>Status</th></tr></thead>
+              <tbody>
+                {% for entry in exam_problems %}
+                  <tr>
+                    <td class="ca-num">{{ entry.order }}</td>
+                    <td><a class="ca-row-anchor" href="{% url 'problem_detail' entry.problem.pk %}">{{ entry.problem.title }}</a></td>
+                    <td>{% include "problems/includes/difficulty_pill.html" with problem=entry.problem %}</td>
+                    <td class="text-end ca-num">{{ entry.problem.marks }}</td>
+                    <td>{% include "problems/includes/status_badge.html" with problem=entry.problem %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "includes/empty_state.html" with icon="journal-code" text="No problems." %}
+        {% endif %}
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="ca-card-head"><h2>Assigned students</h2><span class="ca-card-sub">{{ students|length }}</span></div>
+        {% if students %}
+          <ul class="ca-list">
+            {% for student in students %}
+              <li>
+                {% include "includes/person.html" with person=student sub=student.email %}
+                {% if not student.is_active %}<span class="ca-badge ca-badge-muted">Inactive</span>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% include "includes/empty_state.html" with icon="people" text="No students assigned yet." %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
 {% endblock %}

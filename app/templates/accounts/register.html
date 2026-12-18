@@ -1,22 +1,17 @@
-{% extends "base.html" %}
+{% extends "auth_base.html" %}
 
 {% block title %}Register{% endblock %}
 
+{% block auth_width %}ca-auth-wide{% endblock %}
+
 {% block content %}
-  <div class="row justify-content-center">
-    <div class="col-md-6">
-      <div class="card shadow-sm">
-        <div class="card-body p-4">
-          <h1 class="h4 mb-3">Create a student account</h1>
-          <form method="post" novalidate>
-            {% csrf_token %}
-            {% include "includes/form_fields.html" %}
-            <button type="submit" class="btn btn-primary w-100">Register</button>
-          </form>
-          <hr>
-          <p class="small mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
-        </div>
-      </div>
-    </div>
-  </div>
+  <h1>Create a student account</h1>
+  <p class="text-muted mb-4">We will email you a link to verify your address.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% include "includes/form_fields.html" %}
+    <button type="submit" class="btn btn-primary w-100">Register</button>
+  </form>
+  <hr class="my-4">
+  <p class="small mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
 {% endblock %}

@@ -1,64 +1,76 @@
 {% extends "base.html" %}
 
 {% block title %}{{ title }}{% endblock %}
+{% block page_title %}Tests{% endblock %}
 
 {% block content %}
-  <div class="row justify-content-center">
-    <div class="col-lg-9">
-      <h1 class="h3 mb-3">{{ title }}</h1>
-      <form method="post" novalidate>
-        {% csrf_token %}
-        {% include "includes/form_errors.html" %}
+  <div class="mx-auto" style="max-width: 60rem;">
+    {% if exam %}
+      <a class="ca-back" href="{% url 'exam_detail' exam.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ exam.title }}</a>
+    {% else %}
+      <a class="ca-back" href="{% url 'exam_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Tests</a>
+    {% endif %}
+    <h1 class="ca-page-title mb-3">{{ title }}</h1>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_errors.html" %}
 
-        <div class="card mb-3">
-          <div class="card-header">Settings</div>
-          <div class="card-body">
-            {% for field in form.main_fields %}
-              {% include "includes/field.html" %}
-            {% endfor %}
-          </div>
+      <div class="card mb-3">
+        <div class="card-header">Settings</div>
+        <div class="card-body">
+          {% for field in form.main_fields %}
+            {% include "includes/field.html" %}
+          {% endfor %}
         </div>
+      </div>
 
-        <div class="card mb-3">
-          <div class="card-header">Problems</div>
-          <div class="card-body">
-            <p class="small text-muted">
+      <div class="card ca-table-card mb-3">
+        <div class="ca-card-head">
+          <div>
+            <h2>Problems</h2>
+            <div class="ca-card-sub">
               Tick the problems to include. The order numbers decide their order in the test (lowest first).
               Only published problems are listed.
-            </p>
-            <table class="table table-sm align-middle">
+            </div>
+          </div>
+        </div>
+        {% if form.problem_rows %}
+          <div class="table-responsive">
+            <table class="table ca-table align-middle">
               <thead><tr><th>Include</th><th>Problem</th><th>Difficulty</th><th>Order</th></tr></thead>
               <tbody>
                 {% for problem, checkbox, order in form.problem_rows %}
                   <tr>
                     <td>{{ checkbox }}</td>
                     <td>
-                      <label for="{{ checkbox.id_for_label }}">{{ problem.title }}</label>
+                      <label class="fw-semibold" for="{{ checkbox.id_for_label }}">{{ problem.title }}</label>
                       {% if problem.status != "published" %}
-                        <span class="badge text-bg-secondary">{{ problem.get_status_display }}</span>
+                        {% include "problems/includes/status_badge.html" %}
                       {% endif %}
                     </td>
-                    <td class="small">{{ problem.get_difficulty_display }}</td>
+                    <td>{% include "problems/includes/difficulty_pill.html" %}</td>
                     <td>
                       {{ order }}
                       {% for error in order.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
                     </td>
                   </tr>
-                {% empty %}
-                  <tr><td colspan="4" class="text-muted">There are no published problems yet. Publish a problem first.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
-        </div>
+        {% else %}
+          {% include "includes/empty_state.html" with icon="journal-code" text="There are no published problems yet. Publish a problem first." %}
+        {% endif %}
+      </div>
 
+      <div class="d-flex gap-2">
         <button type="submit" class="btn btn-primary">Save test</button>
         {% if exam %}
           <a class="btn btn-link" href="{% url 'exam_detail' exam.pk %}">Cancel</a>
         {% else %}
           <a class="btn btn-link" href="{% url 'exam_list' %}">Cancel</a>
         {% endif %}
-      </form>
-    </div>
+      </div>
+    </form>
   </div>
 {% endblock %}

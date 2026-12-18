@@ -8,92 +8,140 @@
 {% endblock %}
 
 {% block content %}
-  <p class="mb-1">
-    <a href="{% url 'problem_detail' submission.problem.pk %}#try-code">&larr; {{ submission.problem.title }}</a>
-  </p>
-  <h1 class="h3">Submission #{{ submission.pk }}</h1>
-  <p class="text-muted small">
-    {{ submission.get_kind_display }} · {{ submission.get_language_display }} · by {{ submission.user.display_name }}
-    · {{ submission.created_at|date:"Y-m-d H:i:s" }}
-    <br>Teacher view: hidden test case details are shown on this page.
-  </p>
-
-  <div class="card mb-3">
-    <div class="card-body">
-      <div class="row">
-        <div class="col-md-3">
-          Status:<br>
-          <strong>
-            {% if not submission.is_done %}<span class="spinner-border spinner-border-sm"></span>{% endif %}
-            {{ submission.get_status_display }}
-          </strong>
-        </div>
-        <div class="col-md-3">
-          Verdict:<br>
-          {% include "judge/includes/verdict_badge.html" with verdict=submission.verdict %}
-          {% if submission.verdict %}<span class="small">{{ submission.get_verdict_display }}</span>{% endif %}
-        </div>
-        <div class="col-md-2">Passed:<br><strong>{{ submission.passed_count }} of {{ submission.total_count }}</strong></div>
-        <div class="col-md-2">Max time:<br><strong>{{ submission.max_time_ms }} ms</strong></div>
-        <div class="col-md-2">
-          Test score:<br>
-          <strong>{% if submission.test_score is not None %}{{ submission.test_score }} / {{ submission.problem.marks }}{% else %}–{% endif %}</strong>
-        </div>
+  <a class="ca-back" href="{% url 'problem_detail' submission.problem.pk %}#try-code">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i>{{ submission.problem.title }}
+  </a>
+  <div class="ca-page-head mb-3">
+    <div class="ca-min-0">
+      <h1 class="ca-page-title">Submission <span class="ca-num">#{{ submission.pk }}</span></h1>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small text-muted">
+        {% include "includes/person.html" with person=submission.user sub=None %}
+        <span>· {{ submission.get_kind_display }} · {{ submission.get_language_display }} ·
+          <span class="ca-num">{{ submission.created_at|date:"Y-m-d H:i:s" }}</span></span>
       </div>
-      {% if submission.status == "internal_error" %}
-        <div class="alert alert-secondary small mt-3 mb-0">
-          The judge could not run this submission (a problem with Docker or the server, not with the code).
-          Check the worker logs: <code>docker compose logs worker</code>
+    </div>
+  </div>
+  <p class="small text-muted"><i class="bi bi-eye" aria-hidden="true"></i> Teacher view: hidden test case details are shown on this page.</p>
+
+  {# ---------- Summary ---------- #}
+  <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-3">
+    <div class="col">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-label">Status</div>
+        <div class="ca-stat-value ca-stat-text d-flex align-items-center gap-2">
+          {% if not submission.is_done %}<span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>{% endif %}
+          {{ submission.get_status_display }}
         </div>
-      {% endif %}
-      {% if submission.attempts > 1 %}
-        <p class="small text-muted mt-2 mb-0">Judged on attempt {{ submission.attempts }} (earlier attempts hit an internal error).</p>
-      {% endif %}
+      </div></div>
+    </div>
+    <div class="col">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-label">Verdict</div>
+        <div class="ca-stat-value ca-stat-text">
+          {% include "judge/includes/verdict_badge.html" with verdict=submission.verdict verdict_status=submission.status %}
+        </div>
+        {% if submission.verdict %}<div class="ca-stat-sub">{{ submission.get_verdict_display }}</div>{% endif %}
+      </div></div>
+    </div>
+    <div class="col">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-label">Passed</div>
+        <div class="ca-stat-value">{{ submission.passed_count }}<span class="text-muted fs-6 fw-semibold"> of {{ submission.total_count }}</span></div>
+        <div class="ca-stat-sub">test cases</div>
+      </div></div>
+    </div>
+    <div class="col">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-label">Max time</div>
+        <div class="ca-stat-value">{{ submission.max_time_ms }}<span class="text-muted fs-6 fw-semibold"> ms</span></div>
+        <div class="ca-stat-sub">limit {{ submission.problem.time_limit_ms }} ms</div>
+      </div></div>
+    </div>
+    <div class="col">
+      <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat-label">Test score</div>
+        {% if submission.test_score is not None %}
+          <div class="ca-stat-value">{{ submission.test_score|floatformat:"-2" }}<span class="text-muted fs-6 fw-semibold"> / {{ submission.problem.marks }}</span></div>
+        {% else %}
+          <div class="ca-stat-value">–</div>
+          <div class="ca-stat-sub">{% if submission.kind == "run" %}Runs are not scored{% else %}Not scored yet{% endif %}</div>
+        {% endif %}
+      </div></div>
     </div>
   </div>
 
-  {% if submission.compile_output %}
-    <h2 class="h5">Compiler output</h2>
-    <pre class="bg-white border p-2 small">{{ submission.compile_output }}</pre>
+  {% if submission.status == "internal_error" %}
+    <div class="alert alert-secondary">
+      <i class="ca-alert-icon bi bi-hdd-network" aria-hidden="true"></i>
+      <div class="ca-alert-text">
+        The judge could not run this submission (a problem with Docker or the server, not with the code).
+        Check the worker logs: <code>docker compose logs worker</code>
+      </div>
+    </div>
+  {% endif %}
+  {% if submission.attempts > 1 %}
+    <p class="small text-muted">Judged on attempt {{ submission.attempts }} (earlier attempts hit an internal error).</p>
   {% endif %}
 
+  {% if submission.compile_output %}
+    <h2 class="h5 mt-4">Compiler output</h2>
+    <pre class="ca-code">{{ submission.compile_output }}</pre>
+  {% endif %}
+
+  {# ---------- Results per test case ---------- #}
   {% if results %}
-    <h2 class="h5">Results per test case</h2>
-    <div class="table-responsive">
-      <table class="table table-sm table-bordered align-top bg-white">
-        <thead>
-          <tr><th>Test</th><th>Verdict</th><th>Time</th><th>Exit code</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
-        </thead>
-        <tbody>
-          {% for result in results %}
-            <tr>
-              <td class="text-nowrap">
-                {% if result.is_custom_input %}
-                  Custom input
-                {% elif result.test_case %}
-                  #{{ result.test_case.order }}
-                  {% if result.is_hidden %}<span class="badge text-bg-dark">hidden</span>{% else %}<span class="badge text-bg-info">public</span>{% endif %}
-                {% else %}
-                  (deleted test case)
-                {% endif %}
-              </td>
-              <td>{% include "judge/includes/verdict_badge.html" with verdict=result.verdict %}</td>
-              <td class="text-nowrap">{{ result.time_ms }} ms</td>
-              <td>{{ result.exit_code|default_if_none:"–" }}</td>
-              <td><pre class="small mb-0">{% if result.is_custom_input %}{{ submission.custom_input|truncatechars:500 }}{% else %}{{ result.test_case.input_data|truncatechars:500 }}{% endif %}</pre></td>
-              <td><pre class="small mb-0">{{ result.test_case.expected_output|truncatechars:500 }}</pre></td>
-              <td><pre class="small mb-0">{{ result.actual_output|truncatechars:500 }}</pre></td>
-              <td><pre class="small mb-0 text-danger">{{ result.stderr|truncatechars:500 }}</pre></td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="ca-section-title"><h2>Results per test case</h2></div>
+    <div class="card ca-table-card">
+      <div class="table-responsive">
+        <table class="table ca-table ca-fixed-table align-top">
+          <colgroup>
+            <col style="width: 7.5rem"><col style="width: 5.5rem"><col style="width: 5rem"><col style="width: 4.5rem">
+            <col><col><col><col>
+          </colgroup>
+          <thead>
+            <tr><th>Test</th><th>Verdict</th><th>Time</th><th>Exit</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
+          </thead>
+          <tbody>
+            {% for result in results %}
+              <tr>
+                <td>
+                  {% if result.is_custom_input %}
+                    <span class="fw-semibold">Custom input</span>
+                  {% elif result.test_case %}
+                    <span class="fw-semibold ca-num">#{{ result.test_case.order }}</span>
+                    {% if result.is_hidden %}<span class="ca-badge ca-badge-ink">Hidden</span>{% else %}<span class="ca-badge ca-badge-info">Public</span>{% endif %}
+                  {% else %}
+                    <span class="text-muted">(deleted test case)</span>
+                  {% endif %}
+                </td>
+                <td>{% include "judge/includes/verdict_badge.html" with verdict=result.verdict verdict_status=None %}</td>
+                <td class="ca-num ca-nowrap">{{ result.time_ms }} ms</td>
+                <td class="ca-num">{{ result.exit_code|default_if_none:"–" }}</td>
+                <td>
+                  {% if result.is_custom_input %}
+                    {% include "judge/includes/clip.html" with text=submission.custom_input error=False %}
+                  {% else %}
+                    {% include "judge/includes/clip.html" with text=result.test_case.input_data error=False %}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if result.is_custom_input %}<span class="small text-muted">–</span>{% else %}{% include "judge/includes/clip.html" with text=result.test_case.expected_output error=False %}{% endif %}
+                </td>
+                <td>{% include "judge/includes/clip.html" with text=result.actual_output error=False %}</td>
+                <td>
+                  {% if result.stderr %}{% include "judge/includes/clip.html" with text=result.stderr error=True %}{% else %}<span class="small text-muted">–</span>{% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
     {% if submission.total_count > results|length %}
-      <p class="small text-muted">Some test cases were not run because "stop at the first failed test case" is on for this problem.</p>
+      <p class="small text-muted mt-2">Some test cases were not run because "stop at the first failed test case" is on for this problem.</p>
     {% endif %}
   {% endif %}
 
-  <h2 class="h5">Code</h2>
-  <pre class="bg-white border p-2 small">{{ submission.code }}</pre>
+  <div class="ca-section-title"><h2>Code</h2></div>
+  <pre class="ca-code">{{ submission.code }}</pre>
 {% endblock %}

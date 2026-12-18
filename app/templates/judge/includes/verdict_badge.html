@@ -1,22 +1,20 @@
-{% comment %}Shows `verdict` (AC, WA, ...) as a coloured badge, with its full name as a tooltip.{% endcomment %}
-{% if verdict == "AC" %}
-  <span class="badge text-bg-success" title="Accepted">AC</span>
-{% elif verdict == "WA" %}
-  <span class="badge text-bg-danger" title="Wrong Answer">WA</span>
-{% elif verdict == "CE" %}
-  <span class="badge text-bg-warning" title="Compilation Error">CE</span>
-{% elif verdict == "RE" %}
-  <span class="badge text-bg-danger" title="Runtime Error">RE</span>
-{% elif verdict == "TLE" %}
-  <span class="badge text-bg-warning" title="Time Limit Exceeded">TLE</span>
-{% elif verdict == "MLE" %}
-  <span class="badge text-bg-warning" title="Memory Limit Exceeded">MLE</span>
-{% elif verdict == "OLE" %}
-  <span class="badge text-bg-warning" title="Output Limit Exceeded">OLE</span>
-{% elif verdict == "IE" %}
-  <span class="badge text-bg-secondary" title="Internal Error (not the student's fault)">IE</span>
-{% elif verdict %}
-  <span class="badge text-bg-light border">{{ verdict }}</span>
-{% else %}
-  <span class="text-muted">–</span>
-{% endif %}
+{% comment %}
+  The one verdict badge used everywhere. Shows `verdict` (AC, WA, ...) with its full name as a tooltip.
+  Optional `verdict_status`: a submission's status; while it has no verdict yet,
+  "queued" / "running" show an outlined blue badge with a small spinner.
+
+  AC solid green · WA, RE solid red · CE solid dark red · TLE, MLE, OLE outlined amber
+  IE solid grey · queued/running outlined blue. Colours: static/css/codearena.css.
+{% endcomment %}{% if verdict == "AC" %}<span class="ca-verdict ca-v-ac" title="Accepted">AC</span>
+{% elif verdict == "WA" %}<span class="ca-verdict ca-v-wa" title="Wrong Answer">WA</span>
+{% elif verdict == "RE" %}<span class="ca-verdict ca-v-re" title="Runtime Error">RE</span>
+{% elif verdict == "CE" %}<span class="ca-verdict ca-v-ce" title="Compilation Error">CE</span>
+{% elif verdict == "TLE" %}<span class="ca-verdict ca-v-limit" title="Time Limit Exceeded">TLE</span>
+{% elif verdict == "MLE" %}<span class="ca-verdict ca-v-limit" title="Memory Limit Exceeded">MLE</span>
+{% elif verdict == "OLE" %}<span class="ca-verdict ca-v-limit" title="Output Limit Exceeded">OLE</span>
+{% elif verdict == "IE" %}<span class="ca-verdict ca-v-ie" title="Internal Error (not the student's fault)">IE</span>
+{% elif verdict %}<span class="ca-verdict ca-v-other">{{ verdict }}</span>
+{% elif verdict_status == "queued" %}<span class="ca-verdict ca-v-pending" title="Waiting for the judge"><span class="spinner-border" aria-hidden="true"></span>Queued</span>
+{% elif verdict_status == "running" %}<span class="ca-verdict ca-v-pending" title="The judge is running this code"><span class="spinner-border" aria-hidden="true"></span>Running</span>
+{% elif verdict_status == "internal_error" %}<span class="ca-verdict ca-v-ie" title="Internal Error (not the student's fault)">IE</span>
+{% else %}<span class="text-muted">–</span>{% endif %}
