@@ -62,6 +62,23 @@
 
   --ca-alert-bg: #FFFFFF;
 
+  /* Shared by both modes (the dark block does not override these). */
+  --ca-ink: #1A1A1A;                /* the light-mode outline, also inside nested dark areas */
+  --ca-on-solid: #FFFFFF;           /* text on solid green / red / grey fills */
+  --ca-green-hover: #186A39;
+  --ca-green-active: #145A30;
+  --ca-red-hover: #A91F1F;
+  --ca-red-active: #8F1A1A;
+  --ca-hl-bg: #1C1F25;              /* dark highlight card, in both modes */
+  --ca-hl-line: #2C3038;
+  --ca-code-muted: #9A9DA4;         /* placeholder text in dark code boxes */
+  --ca-code-faint: #6C7079;         /* "(empty)" in dark output boxes */
+  --ca-code-error: #FF9C94;         /* stderr in dark output boxes */
+
+  /* Per mode */
+  --ca-muted-line: #BDB8AC;         /* border of grey badges */
+  --ca-track: #ECE8DF;              /* progress bar track */
+
   /* Initials circles */
   --ca-av0-bg: #FCE3D2; --ca-av0-fg: #8A3A0B;
   --ca-av1-bg: #DCEDE1; --ca-av1-fg: #1F5A33;
@@ -74,6 +91,9 @@
   --ca-radius-sm: 6px;
   --ca-sidebar-w: 248px;
   --ca-topbar-h: 64px;
+  --ca-content-max: 1320px;
+  /* Side padding of the top bar and footer: same left edge as the centred content column. */
+  --ca-page-pad-x: max(1.5rem, calc((100% - var(--ca-content-max)) / 2 + 1.5rem));
 
   --ca-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ca-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -122,6 +142,9 @@
 
   --ca-alert-bg: #16181D;
 
+  --ca-muted-line: #2C3038;
+  --ca-track: #20232A;
+
   --ca-av0-bg: #3A2516; --ca-av0-fg: #FFB487;
   --ca-av1-bg: #1A3324; --ca-av1-fg: #8FD3A6;
   --ca-av2-bg: #1B2A40; --ca-av2-fg: #9CC0F5;
@@ -164,7 +187,10 @@
   --bs-code-color: var(--ca-link);
   --bs-highlight-bg: var(--ca-accent-soft);
 
-  --bs-focus-ring-color: rgba(var(--ca-accent-rgb), 0.45);
+  /* Focus ring: the link orange (#B4490C, about 4.9:1 on the light background) in light
+     mode, the accent in dark mode. Plain #F26B1D is only about 2.8:1 on #F6F4EF. */
+  --ca-focus: var(--ca-link);
+  --bs-focus-ring-color: var(--ca-focus);
   --bs-focus-ring-width: 2px;
 
   --bs-border-radius: var(--ca-radius);
@@ -199,14 +225,29 @@ a { color: var(--ca-link); text-underline-offset: 0.15em; }
 a:hover { color: var(--ca-link-hover); }
 
 .text-muted, .text-body-secondary { color: var(--ca-muted) !important; }
+.text-danger { color: var(--ca-red-fg) !important; }
+.text-success { color: var(--ca-green-fg) !important; }
+.text-warning { color: var(--ca-amber-fg) !important; }
 
 code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; }
 .ca-num { font-family: var(--ca-mono); font-variant-numeric: tabular-nums; }
 
+/* Slashed zeros (JetBrains Mono "zero" feature) wherever codes, IDs, times and
+   scores are shown, so 0 and O are never confused. */
+code, kbd, pre, samp, .font-monospace, .ca-num,
+.ca-access-code, .ca-code-field, .ca-countdown, .ca-verdict, .ca-stat-value,
+.ca-code, .ca-out, .ca-tab-count, .ca-pill-count,
+textarea.font-monospace, .ca-code-input {
+  font-feature-settings: "zero" 1;
+}
+
 :focus-visible {
-  outline: 2px solid var(--ca-accent);
+  outline: 2px solid var(--ca-focus);
   outline-offset: 2px;
 }
+/* Bootstrap swaps the outline for a faint glow on close buttons; restore the ring. */
+.btn-close:focus { box-shadow: none; }
+.btn-close:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; opacity: 1; }
 
 .shadow, .shadow-sm, .shadow-lg { box-shadow: none !important; }
 
@@ -220,6 +261,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 .ca-shell {
   display: flex;
   min-height: 100vh;
+  min-height: 100svh; /* small-viewport height: not hidden behind mobile browser bars */
 }
 
 .ca-sidebar { flex: 0 0 auto; }
@@ -249,6 +291,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
     top: 0;
     width: var(--ca-sidebar-w);
     height: 100vh;
+    height: 100svh; /* small-viewport height: not hidden behind mobile browser bars */
     background-color: var(--ca-surface);
     border-right: var(--ca-outline-w) solid var(--ca-outline);
   }
@@ -260,13 +303,14 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   align-items: center;
   justify-content: space-between;
   height: var(--ca-topbar-h);
-  padding: 0 1rem;
+  /* Left edge = menu icon edge (body padding + link border + link padding). */
+  padding: 0 1rem 0 calc(1.5rem + var(--ca-outline-w));
   border-bottom: var(--ca-outline-w) solid var(--ca-outline);
   flex-shrink: 0;
 }
 
 .ca-nav-label {
-  padding: 0.85rem 0.75rem 0.35rem;
+  padding: 0.85rem 0.75rem 0.35rem calc(0.75rem + var(--ca-outline-w));
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -297,7 +341,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 
 .ca-sidebar-foot {
   margin-top: auto;
-  padding: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem calc(0.75rem + var(--ca-outline-w));
   font-size: 0.75rem;
   color: var(--ca-muted);
 }
@@ -317,7 +361,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   align-items: center;
   gap: 0.75rem;
   height: var(--ca-topbar-h);
-  padding: 0 1.5rem;
+  padding: 0 var(--ca-page-pad-x);
   background-color: var(--ca-bg);
   border-bottom: var(--ca-outline-w) solid var(--ca-outline);
 }
@@ -350,14 +394,14 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 
 .ca-content {
   width: 100%;
-  max-width: 1320px;
+  max-width: var(--ca-content-max);
   margin: 0 auto;
   padding: 1.75rem 1.5rem 2.5rem;
 }
 
 .ca-footer {
   margin-top: auto;
-  padding: 1rem 1.5rem;
+  padding: 1rem var(--ca-page-pad-x);
   border-top: 1px solid var(--ca-line);
   font-size: 0.8125rem;
   color: var(--ca-muted);
@@ -366,6 +410,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 @media (max-width: 575.98px) {
   .ca-topbar { padding: 0 1rem; gap: 0.5rem; }
   .ca-content { padding: 1.25rem 1rem 2rem; }
+  .ca-main .ca-footer { padding: 1rem; }
 }
 
 /* ==========================================================================
@@ -374,6 +419,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 
 .ca-auth {
   min-height: 100vh;
+  min-height: 100svh; /* small-viewport height: not hidden behind mobile browser bars */
   display: flex;
   flex-direction: column;
 }
@@ -514,14 +560,14 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 
 /* Highlight card: dark in both modes (the element also carries data-bs-theme="dark"). */
 .ca-highlight {
-  background-color: #1C1F25;
+  background-color: var(--ca-hl-bg);
   color: var(--ca-text);
-  border: 1px solid #2C3038;
+  border: 1px solid var(--ca-hl-line);
   border-top: 4px solid var(--ca-accent);
   border-radius: var(--ca-radius);
 }
 [data-bs-theme="light"] .ca-highlight,
-[data-bs-theme="light"] .ca-highlight[data-bs-theme="dark"] { border-color: #1A1A1A; border-top-color: var(--ca-accent); }
+[data-bs-theme="light"] .ca-highlight[data-bs-theme="dark"] { border-color: var(--ca-ink); border-top-color: var(--ca-accent); }
 .ca-highlight .ca-hl-body { padding: 1.25rem; }
 .ca-highlight .ca-hl-title {
   display: flex;
@@ -541,7 +587,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.75rem 0;
-  border-top: 1px solid #2C3038;
+  border-top: 1px solid var(--ca-hl-line);
 }
 .ca-hl-list .ca-hl-item-title { font-weight: 600; color: var(--ca-text); word-break: break-word; }
 .ca-hl-list .ca-hl-reason { font-size: 0.8125rem; color: var(--ca-muted); }
@@ -656,6 +702,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
+  white-space: nowrap; /* labels never break; button rows wrap instead (flex-wrap) */
 }
 .btn-sm {
   --bs-btn-padding-x: 0.65rem;
@@ -663,7 +710,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   --bs-btn-font-size: 0.8125rem;
   --bs-btn-border-radius: var(--ca-radius-sm);
 }
-.btn:focus-visible { outline: 2px solid var(--ca-accent); outline-offset: 2px; box-shadow: none; }
+.btn:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; box-shadow: none; }
 
 .btn-primary {
   --bs-btn-color: var(--ca-on-accent);
@@ -700,30 +747,30 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 }
 
 .btn-success {
-  --bs-btn-color: #FFFFFF;
+  --bs-btn-color: var(--ca-on-solid);
   --bs-btn-bg: var(--ca-green);
   --bs-btn-border-color: var(--ca-green);
-  --bs-btn-hover-color: #FFFFFF;
-  --bs-btn-hover-bg: #186A39;
-  --bs-btn-hover-border-color: #186A39;
-  --bs-btn-active-color: #FFFFFF;
-  --bs-btn-active-bg: #145A30;
-  --bs-btn-active-border-color: #145A30;
-  --bs-btn-disabled-color: #FFFFFF;
+  --bs-btn-hover-color: var(--ca-on-solid);
+  --bs-btn-hover-bg: var(--ca-green-hover);
+  --bs-btn-hover-border-color: var(--ca-green-hover);
+  --bs-btn-active-color: var(--ca-on-solid);
+  --bs-btn-active-bg: var(--ca-green-active);
+  --bs-btn-active-border-color: var(--ca-green-active);
+  --bs-btn-disabled-color: var(--ca-on-solid);
   --bs-btn-disabled-bg: var(--ca-green);
   --bs-btn-disabled-border-color: var(--ca-green);
 }
 
 .btn-danger {
-  --bs-btn-color: #FFFFFF;
+  --bs-btn-color: var(--ca-on-solid);
   --bs-btn-bg: var(--ca-red);
   --bs-btn-border-color: var(--ca-red);
-  --bs-btn-hover-color: #FFFFFF;
-  --bs-btn-hover-bg: #A91F1F;
-  --bs-btn-hover-border-color: #A91F1F;
-  --bs-btn-active-color: #FFFFFF;
-  --bs-btn-active-bg: #8F1A1A;
-  --bs-btn-active-border-color: #8F1A1A;
+  --bs-btn-hover-color: var(--ca-on-solid);
+  --bs-btn-hover-bg: var(--ca-red-hover);
+  --bs-btn-hover-border-color: var(--ca-red-hover);
+  --bs-btn-active-color: var(--ca-on-solid);
+  --bs-btn-active-bg: var(--ca-red-active);
+  --bs-btn-active-border-color: var(--ca-red-active);
 }
 
 .btn-outline-danger,
@@ -754,10 +801,10 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 
 /* Light mode: every button gets the strong dark outline. */
 [data-bs-theme="light"] .btn:not(.btn-link) {
-  --bs-btn-border-color: #1A1A1A;
-  --bs-btn-hover-border-color: #1A1A1A;
-  --bs-btn-active-border-color: #1A1A1A;
-  --bs-btn-disabled-border-color: #1A1A1A;
+  --bs-btn-border-color: var(--ca-ink);
+  --bs-btn-hover-border-color: var(--ca-ink);
+  --bs-btn-active-border-color: var(--ca-ink);
+  --bs-btn-disabled-border-color: var(--ca-ink);
 }
 .btn:disabled, .btn.disabled { --bs-btn-disabled-opacity: 0.5; }
 
@@ -774,6 +821,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
 }
 .ca-fix-link:hover { background-color: var(--ca-accent-hover); color: var(--ca-on-accent); }
 
@@ -799,7 +847,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   color: var(--ca-text);
   border-color: var(--ca-accent);
   box-shadow: none;
-  outline: 2px solid var(--ca-accent);
+  outline: 2px solid var(--ca-focus);
   outline-offset: 1px;
 }
 .form-control:disabled, .form-select:disabled { background-color: var(--ca-hover); }
@@ -817,8 +865,8 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
   background-color: var(--ca-accent);
   border-color: var(--ca-accent);
 }
-[data-bs-theme="light"] .form-check-input:checked { border-color: #1A1A1A; }
-.form-check-input:focus { box-shadow: none; outline: 2px solid var(--ca-accent); outline-offset: 2px; border-color: var(--ca-control-border); }
+[data-bs-theme="light"] .form-check-input:checked { border-color: var(--ca-ink); }
+.form-check-input:focus { box-shadow: none; outline: 2px solid var(--ca-focus); outline-offset: 2px; border-color: var(--ca-control-border); }
 
 /* Code editors (textareas with font-monospace): dark in both modes. */
 textarea.font-monospace,
@@ -841,7 +889,7 @@ textarea.font-monospace:focus,
   background-color: var(--ca-code-bg);
   color: var(--ca-code-text);
 }
-textarea.font-monospace::placeholder { color: #9A9DA4; }
+textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 
 /* CheckboxSelectMultiple renders a div per option; space them out. */
 .form-check-input + label, label > .form-check-input { margin-right: 0.4rem; }
@@ -874,6 +922,8 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
 .table > :not(caption) > * > * { padding: 0.7rem 1rem; }
 .table-sm > :not(caption) > * > * { padding: 0.45rem 0.75rem; }
 .table > tbody > tr:last-child > * { border-bottom: 0; }
+.ca-table-card .table > :not(caption) > * > :first-child { padding-left: 1.25rem; }
+.ca-table-card .table > :not(caption) > * > :last-child { padding-right: 1.25rem; }
 .ca-table tbody tr.ca-row-link { cursor: pointer; }
 .ca-table tbody tr.ca-row-link:hover > * { background-color: var(--ca-hover); }
 .ca-table .ca-row-anchor { color: inherit; text-decoration: none; font-weight: 600; }
@@ -927,12 +977,11 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
   white-space: nowrap;
   vertical-align: middle;
 }
-.ca-badge-success { background-color: var(--ca-green); border-color: var(--ca-green); color: #FFFFFF; }
-.ca-badge-danger  { background-color: var(--ca-red); border-color: var(--ca-red); color: #FFFFFF; }
+.ca-badge-success { background-color: var(--ca-green); border-color: var(--ca-green); color: var(--ca-on-solid); }
+.ca-badge-danger  { background-color: var(--ca-red); border-color: var(--ca-red); color: var(--ca-on-solid); }
 .ca-badge-warn    { border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
 .ca-badge-info    { border-color: var(--ca-blue-fg); color: var(--ca-blue-fg); }
-.ca-badge-muted   { border-color: var(--ca-line); color: var(--ca-muted); }
-[data-bs-theme="light"] .ca-badge-muted { border-color: #BDB8AC; }
+.ca-badge-muted   { border-color: var(--ca-muted-line); color: var(--ca-muted); }
 .ca-badge-ink     { background-color: var(--ca-text); border-color: var(--ca-text); color: var(--ca-surface); }
 .ca-badge-accent  { border-color: var(--ca-accent); color: var(--ca-link); }
 .ca-badge-tag     { border-color: var(--ca-line); background-color: var(--ca-hover); color: var(--ca-text); font-weight: 500; }
@@ -970,12 +1019,12 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
   white-space: nowrap;
   vertical-align: middle;
 }
-.ca-v-ac      { background-color: var(--ca-green); border-color: var(--ca-green); color: #FFFFFF; }
+.ca-v-ac      { background-color: var(--ca-green); border-color: var(--ca-green); color: var(--ca-on-solid); }
 .ca-v-wa,
-.ca-v-re      { background-color: var(--ca-red); border-color: var(--ca-red); color: #FFFFFF; }
-.ca-v-ce      { background-color: var(--ca-darkred); border-color: var(--ca-darkred-border); color: #FFFFFF; }
+.ca-v-re      { background-color: var(--ca-red); border-color: var(--ca-red); color: var(--ca-on-solid); }
+.ca-v-ce      { background-color: var(--ca-darkred); border-color: var(--ca-darkred-border); color: var(--ca-on-solid); }
 .ca-v-limit   { background-color: transparent; border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
-.ca-v-ie      { background-color: var(--ca-grey); border-color: var(--ca-grey); color: #FFFFFF; }
+.ca-v-ie      { background-color: var(--ca-grey); border-color: var(--ca-grey); color: var(--ca-on-solid); }
 .ca-v-pending { background-color: transparent; border-color: var(--ca-blue-fg); color: var(--ca-blue-fg); }
 .ca-v-pending .spinner-border { width: 0.7rem; height: 0.7rem; border-width: 0.12em; }
 .ca-v-other   { border-color: var(--ca-line); color: var(--ca-muted); }
@@ -1066,30 +1115,33 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
 
 .progress {
   --bs-progress-height: 0.5rem;
-  --bs-progress-bg: var(--ca-hover);
+  --bs-progress-bg: var(--ca-track);
   --bs-progress-bar-bg: var(--ca-accent);
   --bs-progress-border-radius: 999px;
 }
-[data-bs-theme="light"] .progress { --bs-progress-bg: #ECE8DF; }
 
 /* ==========================================================================
    16. Tabs
    ========================================================================== */
 
+/* The bar scrolls sideways on small screens. The baseline is an inset line (not a
+   border) so the active tab's underline can cover it without sticking out of the
+   box: sticking out made browsers add a small vertical scrollbar. */
 .ca-tabs {
   --bs-nav-tabs-border-width: 0;
   display: flex;
   flex-wrap: nowrap;
   gap: 0.25rem;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
   margin-bottom: 1.5rem;
-  border-bottom: var(--ca-outline-w) solid var(--ca-outline);
+  box-shadow: inset 0 calc(-1 * var(--ca-outline-w)) 0 var(--ca-outline);
 }
 .ca-tabs .nav-link {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  margin-bottom: calc(-1 * var(--ca-outline-w));
   padding: 0.7rem 0.95rem;
   border: 0;
   border-bottom: 3px solid transparent;
@@ -1101,6 +1153,8 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
   white-space: nowrap;
 }
 .ca-tabs .nav-link:hover { color: var(--ca-text); border-bottom-color: var(--ca-line); }
+/* Bootstrap replaces the ring with a faint glow on .nav-link; draw it inside so the scrolling bar cannot clip it. */
+.ca-tabs .nav-link:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: -2px; box-shadow: none; }
 .ca-tabs .nav-link.active,
 .ca-tabs .nav-link.active:hover {
   color: var(--ca-text);
@@ -1152,8 +1206,8 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
   tab-size: 4;
   -moz-tab-size: 4;
 }
-.ca-out.is-error { color: #FF9C94; }
-.ca-out.is-empty { color: #6C7079; font-style: italic; }
+.ca-out.is-error { color: var(--ca-code-error); }
+.ca-out.is-empty { color: var(--ca-code-faint); font-style: italic; }
 
 /* Cut text with a "Show all" toggle. */
 .ca-clip details { margin-top: 0.3rem; }
@@ -1201,7 +1255,9 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
   text-transform: uppercase;
   color: var(--ca-muted);
 }
-.ca-prose table { width: 100%; margin-bottom: 1rem; }
+/* Wide tables and images in a statement scroll or shrink inside the card, never widen the page. */
+.ca-prose table { display: block; width: 100%; max-width: 100%; overflow-x: auto; margin-bottom: 1rem; }
+.ca-prose img { max-width: 100%; height: auto; }
 .ca-prose table td, .ca-prose table th { border: 1px solid var(--ca-line); padding: 0.35rem 0.6rem; }
 
 /* Key/value facts (limits, settings). */
@@ -1226,6 +1282,7 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
   gap: 0.75rem;
   padding: 0.7rem 1.25rem;
   border-bottom: 1px solid var(--ca-line);
+  overflow-wrap: anywhere; /* a long unbroken title wraps instead of widening the page */
 }
 .ca-list > li:last-child { border-bottom: 0; }
 
@@ -1367,6 +1424,7 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
 }
 .ca-result-stat-value { font-weight: 600; font-size: 0.9375rem; overflow-wrap: anywhere; }
 .ca-code-sm { max-height: 14rem; font-size: 0.75rem; }
+.ca-result-pad { padding: 0 1.25rem 1rem; }
 .ca-test-list { border-top: 1px solid var(--ca-line); }
 .ca-test-list > li { display: block; }
 .ca-test-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

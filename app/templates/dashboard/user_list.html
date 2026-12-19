@@ -31,7 +31,7 @@
         <option value="no" {% if selected_active == "no" %}selected{% endif %}>Inactive only</option>
       </select>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
       <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-funnel" aria-hidden="true"></i>Filter</button>
       <a class="btn btn-link" href="{% url 'user_list' %}">Clear</a>
     </div>

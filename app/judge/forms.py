@@ -26,6 +26,13 @@ class TryCodeForm(BootstrapFormMixin, forms.Form):
     # Set by the button that was clicked: "run" or "submit".
     kind = forms.ChoiceField(choices=Submission.Kind.choices)
 
+    def __init__(self, *args, **kwargs):
+        # The problem page also shows the reference solution form, which has
+        # "language" and "code" fields too. Own ids (id_try_language, ...) keep
+        # every id on the page unique; the field names (and so the POST data) stay the same.
+        kwargs.setdefault("auto_id", "id_try_%s")
+        super().__init__(*args, **kwargs)
+
     def clean_code(self):
         code = normalize_newlines(self.cleaned_data["code"])
         if not code.strip():

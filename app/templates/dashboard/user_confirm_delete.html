@@ -18,7 +18,7 @@
           ({{ target.get_role_display }}). This cannot be undone.
         </p>
         <p class="text-muted small">Tip: to block someone but keep their data, deactivate the account instead.</p>
-        <form method="post" class="d-flex gap-2">
+        <form method="post" class="d-flex flex-wrap gap-2">
           {% csrf_token %}
           <button type="submit" class="btn btn-danger">Yes, delete</button>
           <a class="btn btn-link" href="{% url 'user_list' %}">Cancel</a>

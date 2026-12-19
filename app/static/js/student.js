@@ -100,17 +100,31 @@
     // The server's clock at render time: corrects a wrong clock on this computer.
     var offset = Number(node.getAttribute("data-server-now")) * 1000 - Date.now();
     var text = node.querySelector("[data-ca-countdown-text]");
+    var icon = node.querySelector("[data-ca-countdown-icon]");
+    var note = node.querySelector("[data-ca-countdown-note]");
     var endedText = node.getAttribute("data-ended-text") || "Time is up";
     var reload = node.hasAttribute("data-ca-reload-on-end");
     var warned = false;
     var ended = false;
     var timer = null;
 
+    function setIcon(name) {
+      if (icon && !icon.classList.contains(name)) icon.className = "bi " + name;
+    }
+
+    function setNote(value) {
+      if (note && note.textContent !== value) note.textContent = value;
+    }
+
     function tick() {
       var remaining = Math.max(0, Math.ceil((until - (Date.now() + offset)) / 1000));
       if (remaining > 0) {
         text.textContent = formatSeconds(remaining);
-        node.classList.toggle("is-warning", remaining <= 300);
+        // Low time is shown by shape and words too, not only by the amber colour.
+        var low = remaining <= 300;
+        node.classList.toggle("is-warning", low);
+        setIcon(low ? "bi-hourglass-bottom" : "bi-stopwatch");
+        setNote(low ? " left. Less than 5 minutes remaining." : " left.");
         if (remaining <= 10 && !warned) {
           warned = true;
           emit("ca:countdown-soon", { node: node });
@@ -121,6 +135,8 @@
       ended = true;
       window.clearInterval(timer);
       text.textContent = endedText;
+      setIcon("bi-hourglass-bottom");
+      setNote("");
       node.classList.remove("is-warning");
       node.classList.add("is-ended");
       emit("ca:countdown-end", { node: node });
@@ -235,6 +251,7 @@
     if (known) {
       var badge = el("span", "ca-verdict " + known[0], known[1]);
       badge.title = known[2];
+      if (known[1] !== known[2]) badge.appendChild(el("span", "visually-hidden", " (" + known[2] + ")"));
       return badge;
     }
     if (verdict) return el("span", "ca-verdict ca-v-other", verdict);
@@ -322,17 +339,19 @@
     body.appendChild(stats);
 
     if (data.internal_error) {
-      var alert = el("div", "alert alert-secondary mx-3 mb-3");
+      var alertBox = el("div", "ca-result-pad");
+      var alert = el("div", "alert alert-secondary mb-0");
       alert.setAttribute("role", "alert");
       var icon = el("i", "ca-alert-icon bi bi-hdd-network");
       icon.setAttribute("aria-hidden", "true");
       alert.appendChild(icon);
       alert.appendChild(el("div", "ca-alert-text", data.message));
-      body.appendChild(alert);
+      alertBox.appendChild(alert);
+      body.appendChild(alertBox);
     }
 
     if (data.compile_output) {
-      var compile = el("div", "px-3 pb-3");
+      var compile = el("div", "ca-result-pad");
       compile.appendChild(el("div", "ca-example-label", "Compiler output"));
       compile.appendChild(el("pre", "ca-code ca-code-sm", data.compile_output));
       body.appendChild(compile);
@@ -366,10 +385,10 @@
       });
       body.appendChild(list);
       if (data.done && data.total > data.results.filter(function (r) { return !r.custom; }).length) {
-        body.appendChild(el("p", "small text-muted px-3 pb-3 mb-0", "Some test cases were not run because this problem stops at the first failed test case."));
+        body.appendChild(el("p", "small text-muted ca-result-pad mb-0 pt-2", "Some test cases were not run because this problem stops at the first failed test case."));
       }
     } else if (data.done && !data.internal_error && !data.compile_output) {
-      body.appendChild(el("p", "small text-muted px-3 pb-3 mb-0", "No test results."));
+      body.appendChild(el("p", "small text-muted ca-result-pad mb-0", "No test results."));
     }
   }
 
