@@ -8,14 +8,33 @@
     <div class="ca-min-0">
       <h1 class="ca-page-title">{{ exam.title }}</h1>
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        {% include "problems/includes/exam_published_badge.html" %}
         {% include "problems/includes/exam_status_badge.html" %}
         {% if exam.results_released %}<span class="ca-badge ca-badge-success">Results released</span>{% endif %}
       </div>
     </div>
     <div class="ca-page-actions">
       <a class="btn btn-outline-secondary" href="{% url 'exam_edit' exam.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit test</a>
+      <form method="post" action="{% url 'exam_publish' exam.pk %}" class="m-0"
+            {% if exam.is_published %}onsubmit="return confirm('Unpublish this test? Students can no longer join it, and students in the middle of it can no longer run, submit or save code.');"{% endif %}>
+        {% csrf_token %}
+        {% if exam.is_published %}
+          <input type="hidden" name="action" value="unpublish">
+          <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-eye-slash" aria-hidden="true"></i>Unpublish</button>
+        {% else %}
+          <input type="hidden" name="action" value="publish">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-send-check" aria-hidden="true"></i>Publish</button>
+        {% endif %}
+      </form>
     </div>
   </div>
+
+  {% if not exam.is_published %}
+    <div class="alert alert-secondary" role="status">
+      <i class="ca-alert-icon bi bi-eye-slash" aria-hidden="true"></i>
+      <div class="ca-alert-text">This test is a draft. Students can join it with the access code only after you publish it.</div>
+    </div>
+  {% endif %}
 
   {% if exam.description %}<p class="mb-4">{{ exam.description|linebreaksbr }}</p>{% endif %}
 

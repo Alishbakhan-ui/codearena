@@ -26,6 +26,7 @@ urlpatterns = [
     path("teacher/tests/new/", exam_views.exam_create, name="exam_create"),
     path("teacher/tests/<int:pk>/", exam_views.exam_detail, name="exam_detail"),
     path("teacher/tests/<int:pk>/edit/", exam_views.exam_edit, name="exam_edit"),
+    path("teacher/tests/<int:pk>/publish/", exam_views.exam_publish, name="exam_publish"),
     path("teacher/tests/<int:pk>/regenerate-code/", exam_views.exam_regenerate_code,
          name="exam_regenerate_code"),
 ]

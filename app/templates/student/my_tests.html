@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}My tests{% endblock %}
+
+{% block content %}
+  <div class="ca-page-head">
+    <div>
+      <h1 class="ca-page-title">My tests</h1>
+      <p class="ca-page-sub">Every test you joined.</p>
+    </div>
+    <div class="ca-page-actions">
+      <a class="btn btn-primary" href="{% url 'student_join' %}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join a test</a>
+    </div>
+  </div>
+
+  <div class="card ca-table-card">
+    {% if attempts %}
+      <div class="table-responsive">
+        <table class="table ca-table align-middle">
+          <thead>
+            <tr><th>Test</th><th>Status</th><th>Opens</th><th>Closes</th><th>Result</th><th class="text-end">Action</th></tr>
+          </thead>
+          <tbody>
+            {% for attempt in attempts %}
+              <tr>
+                <td>
+                  <a class="ca-row-anchor" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
+                  <div class="small text-muted">{{ attempt.exam.duration_minutes }} minutes</div>
+                </td>
+                <td>{% include "student/includes/attempt_state.html" with state=attempt.current_state %}</td>
+                <td class="ca-num small ca-nowrap">{{ attempt.exam.opens_at|date:"Y-m-d H:i" }}</td>
+                <td class="ca-num small ca-nowrap">{{ attempt.exam.closes_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                  {% if attempt.current_state == "finished" %}
+                    {% include "student/includes/result_cell.html" %}
+                  {% else %}
+                    <span class="text-muted">–</span>
+                  {% endif %}
+                </td>
+                <td class="text-end ca-nowrap">
+                  {% if attempt.current_state == "running" %}
+                    <a class="btn btn-sm btn-primary" href="{% url 'student_test' attempt.exam_id %}">Open test</a>
+                  {% elif attempt.current_state == "ready" %}
+                    <a class="btn btn-sm btn-primary" href="{% url 'student_test' attempt.exam_id %}">Start</a>
+                  {% else %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'student_test' attempt.exam_id %}">View</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include "includes/empty_state.html" with icon="clipboard" text="You have not joined a test yet. Use Join a test with the access code from your teacher." %}
+    {% endif %}
+  </div>
+{% endblock %}

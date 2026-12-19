@@ -76,6 +76,14 @@
                  {% if section == 'dashboard' %}aria-current="page"{% endif %}>
                 <i class="bi bi-grid-1x2" aria-hidden="true"></i>Dashboard
               </a>
+              <a class="ca-nav-link {% if section == 'join' %}active{% endif %}" href="{% url 'student_join' %}"
+                 {% if section == 'join' %}aria-current="page"{% endif %}>
+                <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join a test
+              </a>
+              <a class="ca-nav-link {% if section == 'my_tests' %}active{% endif %}" href="{% url 'student_tests' %}"
+                 {% if section == 'my_tests' %}aria-current="page"{% endif %}>
+                <i class="bi bi-clipboard-check" aria-hidden="true"></i>My tests
+              </a>
             {% endif %}
             <div class="ca-sidebar-foot">Signed in as {{ user.get_role_display|lower }}</div>
           </nav>
@@ -147,5 +155,6 @@
           integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
           crossorigin="anonymous"></script>
   <script src="{% static 'js/codearena.js' %}"></script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

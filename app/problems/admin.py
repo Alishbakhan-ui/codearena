@@ -49,8 +49,9 @@ class ExamProblemInline(admin.TabularInline):
 
 @admin.register(Exam)
 class ExamAdmin(admin.ModelAdmin):
-    list_display = ("title", "opens_at", "closes_at", "access_code", "results_released", "created_by")
-    list_filter = ("results_released", "scoring_mode")
+    list_display = ("title", "opens_at", "closes_at", "access_code", "is_published", "results_released",
+                    "created_by")
+    list_filter = ("is_published", "results_released", "scoring_mode")
     search_fields = ("title", "access_code")
     filter_horizontal = ("assigned_students",)
     # The password is a hash: typing into it here would store plain text, so it is read-only.

@@ -13,9 +13,14 @@ NAV_SECTIONS = [
     ("problems", ("problem_", "test_case_", "starter_code_", "reference_solution_", "try_code",
                   "teacher_submission_")),
     ("tests", ("exam_",)),
+    ("join", ("student_join",)),
+    ("my_tests", ("student_test", "student_solve", "student_submission")),
 ]
 
-SECTION_TITLES = {"dashboard": "Dashboard", "users": "Users", "problems": "Problems", "tests": "Tests"}
+SECTION_TITLES = {
+    "dashboard": "Dashboard", "users": "Users", "problems": "Problems", "tests": "Tests",
+    "join": "Join a test", "my_tests": "My tests",
+}
 
 
 @register.filter
