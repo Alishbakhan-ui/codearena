@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% comment %}
+  Login and register: on wide screens a quiet brand panel on the left (logo, name,
+  one line and a small decorative test result strip built in HTML/CSS) and the
+  form on the right. On small screens only the form, with the logo above it.
+  Child templates fill `content` and may fill `below_form`.
+{% endcomment %}
+
+{% block body %}
+  <div class="ca-auth-split">
+    <aside class="ca-brand" aria-label="About CodeArena">
+      <div class="ca-brand-inner">
+        {% include "includes/logo.html" with logo_id="" %}
+        <p class="ca-brand-line">Write code. Run it. Get judged fairly.</p>
+
+        {# Decorative example of a judged submission (not real data). #}
+        <div class="ca-brand-demo" aria-hidden="true">
+          <div class="ca-brand-demo-head">
+            <span class="ca-num">Submission #1024</span>
+            <span class="ca-brand-demo-lang">Python 3</span>
+          </div>
+          <div class="ca-strip-wrap">
+            <span class="ca-strip">
+              <span class="ca-strip-cell ca-s-ac"></span>
+              <span class="ca-strip-cell ca-s-ac"></span>
+              <span class="ca-strip-cell ca-s-ac"></span>
+              <span class="ca-strip-cell ca-s-ac"><i class="bi bi-lock-fill"></i></span>
+              <span class="ca-strip-cell ca-s-ac"><i class="bi bi-lock-fill"></i></span>
+              <span class="ca-strip-cell ca-s-limit"><i class="bi bi-lock-fill"></i></span>
+              <span class="ca-strip-cell ca-s-ac"><i class="bi bi-lock-fill"></i></span>
+              <span class="ca-strip-cell ca-s-ac"><i class="bi bi-lock-fill"></i></span>
+            </span>
+            <span class="ca-strip-count ca-num">7 of 8</span>
+          </div>
+          <div class="ca-brand-demo-foot">Hidden tests show only their verdict.</div>
+        </div>
+      </div>
+    </aside>
+
+    <div class="ca-auth-panel">
+      <div class="ca-auth-top">
+        {% include "includes/theme_toggle.html" %}
+      </div>
+      <main class="ca-auth-form" id="main">
+        <div class="ca-auth-logo d-lg-none">{% include "includes/logo.html" with logo_id="" %}</div>
+        {% include "includes/messages.html" %}
+        {% block content %}{% endblock %}
+        {% block below_form %}{% endblock %}
+      </main>
+      <footer class="ca-footer text-center">CodeArena · Online Code Judge</footer>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% load static %}{% comment %}
+  The CodeArena logo: code brackets with a player in the middle of the arena
+  (static/img/logo.svg), next to the name in JetBrains Mono. The image is
+  decorative: the visible name is the link text.
+{% endcomment %}<a class="ca-logo" href="{% url 'home' %}"{% if logo_id %} id="{{ logo_id }}"{% endif %}>
+  <img class="ca-logo-img" src="{% static 'img/logo.svg' %}" width="28" height="28" alt="">CodeArena
+</a>

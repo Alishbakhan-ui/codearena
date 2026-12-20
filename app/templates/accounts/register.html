@@ -1,18 +1,15 @@
-{% extends "auth_base.html" %}
+{% extends "auth_split.html" %}
 
 {% block title %}Register{% endblock %}
 {% block meta_description %}Create a CodeArena student account to join your class's programming tests.{% endblock %}
 
-{% block auth_width %}ca-auth-wide{% endblock %}
-
 {% block content %}
-  <h1>Create a student account</h1>
+  <h1 class="ca-auth-title">Create a student account</h1>
   <p class="text-muted mb-4">We will email you a link to verify your address.</p>
   <form method="post" novalidate>
     {% csrf_token %}
     {% include "includes/form_fields.html" %}
     <button type="submit" class="btn btn-primary w-100">Register</button>
   </form>
-  <hr class="my-4">
-  <p class="small mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+  <p class="small mt-4 mb-0">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
 {% endblock %}

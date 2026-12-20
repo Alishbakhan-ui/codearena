@@ -1,0 +1,14 @@
+{% comment %}
+  Test result strip (rendered by {% result_strip %} in judge/templatetags/judge_ui.py).
+  Colour is never the only signal: every square has a title and a screen-reader
+  label ("Test 4, hidden, Accepted"), hidden tests carry a lock icon, and the
+  "X of Y" text sits next to it.
+{% endcomment %}<span class="ca-strip-wrap{% if size %} ca-strip-{{ size }}{% endif %}">
+  {% if cells %}
+    <span class="ca-strip" role="list" aria-label="Result per test case">
+      {% for cell in cells %}<span class="ca-strip-cell ca-s-{{ cell.tone }}" role="listitem" title="{{ cell.label }}"><span class="visually-hidden">{{ cell.label }}</span>{% if cell.hidden %}<i class="bi bi-lock-fill" aria-hidden="true"></i>{% endif %}</span>{% endfor %}
+      {% if extra %}<span class="ca-strip-more">+{{ extra }}</span>{% endif %}
+    </span>
+  {% endif %}
+  {% if passed is not None %}<span class="ca-strip-count ca-num">{{ passed }} of {{ total }}</span>{% endif %}
+</span>

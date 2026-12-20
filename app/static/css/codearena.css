@@ -8,8 +8,12 @@
   follow the same palette. Code, code editors and program output are dark
   in both modes.
 
-  Rules of the look: flat surfaces, clear borders, 8px corners, one orange
-  accent. No gradients, glow, blur or heavy shadows.
+  Rules of the look: flat surfaces, 8px corners, one orange accent. No
+  gradients, glow, blur or heavy shadows. Few boxes: a border only around
+  what you can click or what must stand apart (problem cards, the code
+  editor, output blocks, inputs, buttons, the one dark highlight card).
+  Everything else is grouped by spacing, a section heading and at most a
+  quiet background tone. Spacing follows an 8px scale (--ca-s1 .. --ca-s5).
 */
 
 /* ==========================================================================
@@ -76,8 +80,10 @@
   --ca-code-error: #FF9C94;         /* stderr in dark output boxes */
 
   /* Per mode */
-  --ca-muted-line: #BDB8AC;         /* border of grey badges */
+  --ca-muted-line: #BDB8AC;         /* border of grey badges, not-run test squares */
   --ca-track: #ECE8DF;              /* progress bar track */
+  --ca-sidebar-bg: #EFECE5;         /* the sidebar recedes: a quiet tone, no edge */
+  --ca-sidebar-hover: #E5E1D7;
 
   /* Initials circles */
   --ca-av0-bg: #FCE3D2; --ca-av0-fg: #8A3A0B;
@@ -89,6 +95,12 @@
 
   --ca-radius: 8px;
   --ca-radius-sm: 6px;
+  /* 8px spacing scale: less space between related items, more between sections. */
+  --ca-s1: 8px;
+  --ca-s2: 16px;
+  --ca-s3: 24px;
+  --ca-s4: 32px;
+  --ca-s5: 48px;
   --ca-sidebar-w: 248px;
   --ca-topbar-h: 64px;
   --ca-content-max: 1320px;
@@ -142,8 +154,10 @@
 
   --ca-alert-bg: #16181D;
 
-  --ca-muted-line: #2C3038;
+  --ca-muted-line: #3A3F49;
   --ca-track: #20232A;
+  --ca-sidebar-bg: #131519;
+  --ca-sidebar-hover: #1C1F25;
 
   --ca-av0-bg: #3A2516; --ca-av0-fg: #FFB487;
   --ca-av1-bg: #1A3324; --ca-av1-fg: #8FD3A6;
@@ -235,7 +249,7 @@ code, kbd, pre, samp, .font-monospace { font-family: var(--ca-mono) !important; 
 /* Slashed zeros (JetBrains Mono "zero" feature) wherever codes, IDs, times and
    scores are shown, so 0 and O are never confused. */
 code, kbd, pre, samp, .font-monospace, .ca-num,
-.ca-access-code, .ca-code-field, .ca-countdown, .ca-verdict, .ca-stat-value,
+.ca-access-code, .ca-code-field, .ca-countdown, .ca-verdict, .ca-stat-num, .ca-strip-count,
 .ca-code, .ca-out, .ca-tab-count, .ca-pill-count,
 textarea.font-monospace, .ca-code-input {
   font-feature-settings: "zero" 1;
@@ -268,10 +282,10 @@ textarea.font-monospace, .ca-code-input {
 
 .ca-sidebar .offcanvas-lg {
   --bs-offcanvas-width: 272px;
-  --bs-offcanvas-bg: var(--ca-surface);
+  --bs-offcanvas-bg: var(--ca-sidebar-bg);
   --bs-offcanvas-color: var(--ca-text);
-  --bs-offcanvas-border-color: var(--ca-outline);
-  --bs-offcanvas-border-width: var(--ca-outline-w);
+  --bs-offcanvas-border-color: var(--ca-line);
+  --bs-offcanvas-border-width: 1px;
   display: flex;
   flex-direction: column;
 }
@@ -280,8 +294,8 @@ textarea.font-monospace, .ca-code-input {
   display: flex;
   flex-direction: column;
   flex-grow: 1;
-  gap: 0.25rem;
-  padding: 0.75rem;
+  gap: 2px;
+  padding: var(--ca-s1) 0.75rem;
   overflow-y: auto;
 }
 
@@ -292,8 +306,7 @@ textarea.font-monospace, .ca-code-input {
     width: var(--ca-sidebar-w);
     height: 100vh;
     height: 100svh; /* small-viewport height: not hidden behind mobile browser bars */
-    background-color: var(--ca-surface);
-    border-right: var(--ca-outline-w) solid var(--ca-outline);
+    background-color: var(--ca-sidebar-bg);
   }
   .ca-sidebar .offcanvas-lg { height: 100%; }
 }
@@ -303,14 +316,13 @@ textarea.font-monospace, .ca-code-input {
   align-items: center;
   justify-content: space-between;
   height: var(--ca-topbar-h);
-  /* Left edge = menu icon edge (body padding + link border + link padding). */
-  padding: 0 1rem 0 calc(1.5rem + var(--ca-outline-w));
-  border-bottom: var(--ca-outline-w) solid var(--ca-outline);
+  /* Left edge = menu icon edge (body padding + link padding). */
+  padding: 0 1rem 0 1.5rem;
   flex-shrink: 0;
 }
 
 .ca-nav-label {
-  padding: 0.85rem 0.75rem 0.35rem calc(0.75rem + var(--ca-outline-w));
+  padding: var(--ca-s2) 0.75rem var(--ca-s1);
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -322,26 +334,25 @@ textarea.font-monospace, .ca-code-input {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.55rem 0.75rem;
-  border: var(--ca-outline-w) solid transparent;
+  padding: var(--ca-s1) 0.75rem;
   border-radius: var(--ca-radius);
   color: var(--ca-text);
   font-weight: 500;
   text-decoration: none;
 }
 .ca-nav-link i { font-size: 1.05rem; color: var(--ca-muted); width: 1.25rem; text-align: center; }
-.ca-nav-link:hover { background-color: var(--ca-hover); color: var(--ca-text); }
+.ca-nav-link:hover { background-color: var(--ca-sidebar-hover); color: var(--ca-text); }
+/* The active item is the only strong element in the sidebar. */
 .ca-nav-link.active {
   background-color: var(--ca-accent);
-  border-color: var(--ca-outline);
   color: var(--ca-on-accent);
+  font-weight: 600;
 }
-[data-bs-theme="dark"] .ca-nav-link.active { border-color: var(--ca-accent); }
 .ca-nav-link.active i { color: var(--ca-on-accent); }
 
 .ca-sidebar-foot {
   margin-top: auto;
-  padding: 0.75rem 0.75rem 0.75rem calc(0.75rem + var(--ca-outline-w));
+  padding: 0.75rem;
   font-size: 0.75rem;
   color: var(--ca-muted);
 }
@@ -363,7 +374,7 @@ textarea.font-monospace, .ca-code-input {
   height: var(--ca-topbar-h);
   padding: 0 var(--ca-page-pad-x);
   background-color: var(--ca-bg);
-  border-bottom: var(--ca-outline-w) solid var(--ca-outline);
+  border-bottom: 1px solid var(--ca-line);
 }
 
 .ca-topbar-title {
@@ -396,8 +407,10 @@ textarea.font-monospace, .ca-code-input {
   width: 100%;
   max-width: var(--ca-content-max);
   margin: 0 auto;
-  padding: 1.75rem 1.5rem 2.5rem;
+  padding: var(--ca-s4) var(--ca-s3) var(--ca-s5);
 }
+/* Solve page: the split workspace uses the full width. */
+.ca-content.ca-content-wide { max-width: none; padding-top: var(--ca-s2); padding-bottom: var(--ca-s2); }
 
 .ca-footer {
   margin-top: auto;
@@ -409,7 +422,7 @@ textarea.font-monospace, .ca-code-input {
 
 @media (max-width: 575.98px) {
   .ca-topbar { padding: 0 1rem; gap: 0.5rem; }
-  .ca-content { padding: 1.25rem 1rem 2rem; }
+  .ca-content { padding: var(--ca-s3) var(--ca-s2) var(--ca-s4); }
   .ca-main .ca-footer { padding: 1rem; }
 }
 
@@ -474,6 +487,66 @@ textarea.font-monospace, .ca-code-input {
 .ca-auth-icon.is-warning { color: var(--ca-amber-fg); }
 .ca-auth-icon.is-accent { color: var(--ca-accent); }
 
+/* Login and register (auth_split.html): a quiet brand panel on the left on wide
+   screens, the form on the right. Small screens: only the form, logo above it. */
+.ca-auth-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100svh; /* small-viewport height: not hidden behind mobile browser bars */
+}
+.ca-brand { display: none; }
+@media (min-width: 992px) {
+  .ca-auth-split { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+  .ca-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--ca-s5);
+    background-color: var(--ca-sidebar-bg);
+  }
+}
+.ca-brand-inner { width: 100%; max-width: 26rem; }
+.ca-brand .ca-logo { font-size: 1.375rem; }
+.ca-brand .ca-logo-img { width: 40px; height: 40px; }
+.ca-brand-line {
+  margin: var(--ca-s3) 0 var(--ca-s4);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+/* Decorative example of a judged submission: an output block, dark in both modes. */
+.ca-brand-demo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ca-s2);
+  padding: var(--ca-s2) var(--ca-s3);
+  background-color: var(--ca-code-bg);
+  color: var(--ca-code-text);
+  border: var(--ca-code-border-w) solid var(--ca-code-border);
+  border-radius: var(--ca-radius);
+  font-size: 0.8125rem;
+}
+[data-bs-theme="light"] .ca-brand-demo { border: 2px solid var(--ca-ink); }
+.ca-brand-demo-head { display: flex; justify-content: space-between; gap: var(--ca-s2); font-family: var(--ca-mono); }
+.ca-brand-demo-lang, .ca-brand-demo-foot { color: var(--ca-muted); }
+
+.ca-auth-panel { display: flex; flex-direction: column; min-width: 0; }
+.ca-auth-panel .ca-auth-top { padding: var(--ca-s2) var(--ca-s3); }
+.ca-auth-form {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: var(--ca-s3) var(--ca-s2) var(--ca-s5);
+}
+.ca-auth-form .ca-auth-logo { justify-content: flex-start; margin: 0 0 var(--ca-s4); }
+.ca-auth-title { margin-bottom: 4px; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+
 /* ==========================================================================
    6. Logo and theme toggle
    ========================================================================== */
@@ -483,26 +556,15 @@ textarea.font-monospace, .ca-code-input {
   align-items: center;
   gap: 0.6rem;
   font-family: var(--ca-mono);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.0625rem;
   letter-spacing: -0.02em;
   color: var(--ca-text);
   text-decoration: none;
 }
 .ca-logo:hover { color: var(--ca-text); }
-.ca-logo-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: var(--ca-radius);
-  background-color: var(--ca-accent);
-  border: var(--ca-outline-w) solid var(--ca-outline);
-  color: var(--ca-on-accent);
-  font-size: 1rem;
-}
-[data-bs-theme="dark"] .ca-logo-mark { border-color: var(--ca-accent); }
+/* static/img/logo.svg: code brackets with a player in the middle of the arena. */
+.ca-logo-img { width: 28px; height: 28px; flex-shrink: 0; }
 
 .ca-icon-btn {
   display: inline-flex;
@@ -532,11 +594,12 @@ textarea.font-monospace, .ca-code-input {
 .card {
   --bs-card-bg: var(--ca-surface);
   --bs-card-color: var(--ca-text);
-  --bs-card-border-color: var(--ca-outline);
-  --bs-card-border-width: var(--ca-outline-w);
+  /* Section containers are a quiet tone without an outline (problem cards add one). */
+  --bs-card-border-color: transparent;
+  --bs-card-border-width: 0;
   --bs-card-border-radius: var(--ca-radius);
-  --bs-card-inner-border-radius: calc(var(--ca-radius) - var(--ca-outline-w));
-  --bs-card-cap-bg: var(--ca-surface-2);
+  --bs-card-inner-border-radius: var(--ca-radius);
+  --bs-card-cap-bg: transparent;
   --bs-card-cap-padding-y: 0.75rem;
   --bs-card-cap-padding-x: 1.25rem;
   --bs-card-spacer-y: 1.25rem;
@@ -545,18 +608,8 @@ textarea.font-monospace, .ca-code-input {
 .card > .card-header { font-weight: 600; border-bottom: 1px solid var(--ca-line); }
 .card > .card-footer { background-color: transparent; border-top: 1px solid var(--ca-line); }
 
-.ca-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  border-bottom: 1px solid var(--ca-line);
-}
-.ca-card-head h2, .ca-card-head h3 { margin: 0; font-size: 1rem; font-weight: 700; }
-.ca-card-head .ca-card-sub { font-size: 0.8125rem; color: var(--ca-muted); }
-
-.ca-table-card { overflow: hidden; }
+.card .ca-list > li { padding-left: 1.25rem; padding-right: 1.25rem; }
+.card > .ca-facts { padding: var(--ca-s2) 1.25rem; }
 
 /* Highlight card: dark in both modes (the element also carries data-bs-theme="dark"). */
 .ca-highlight {
@@ -609,8 +662,8 @@ textarea.font-monospace, .ca-code-input {
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--ca-s2);
+  margin-bottom: var(--ca-s4);
 }
 .ca-page-title {
   margin: 0;
@@ -635,55 +688,69 @@ textarea.font-monospace, .ca-code-input {
 }
 .ca-back:hover { color: var(--ca-text); }
 
-.ca-section-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin: 2rem 0 1rem;
-}
-.ca-section-title h2 { margin: 0; font-size: 1.25rem; }
+/* Dashboards: a one-line greeting and today's date. */
+.ca-greeting { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; overflow-wrap: anywhere; }
+.ca-today { margin: 4px 0 0; color: var(--ca-muted); font-size: 0.875rem; }
 
-.ca-stat .card-body { padding: 1.1rem 1.25rem; }
-.ca-stat-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.ca-stat-label { font-size: 0.8125rem; font-weight: 600; color: var(--ca-muted); }
-.ca-stat-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: var(--ca-radius);
-  background-color: var(--ca-accent-soft);
-  color: var(--ca-accent);
-  font-size: 1.05rem;
-  flex-shrink: 0;
+/* A section: a heading and its content, no box. Sections are 48px apart. */
+.ca-section { margin-bottom: var(--ca-s5); min-width: 0; }
+.ca-section:last-child { margin-bottom: 0; }
+.ca-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ca-s1) var(--ca-s2);
+  margin-bottom: var(--ca-s2);
 }
-.ca-stat-value {
-  margin-top: 0.35rem;
+.ca-section-head h2 { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.ca-section-sub { font-size: 0.8125rem; color: var(--ca-muted); }
+
+/* Stats strip: big mono numbers with a small label under each, thin dividers, no boxes.
+   Each item's divider sits on its left; the negative margins and overflow hide the
+   divider of the first item on every line, also after wrapping. */
+.ca-stats {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--ca-s3);
+  margin: 0 0 var(--ca-s5) calc(-1 * var(--ca-s3));
+  padding: 4px 0;
+  overflow: hidden;
+}
+.ca-stat {
+  flex: 1 1 9rem;
+  min-width: 0;
+  margin-left: -1px;
+  padding: 0 var(--ca-s3);
+  border-left: 1px solid var(--ca-line);
+}
+.ca-stat-num {
   font-family: var(--ca-mono);
-  font-size: 1.75rem;
+  font-size: 2rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
-.ca-stat-value.ca-stat-text { font-family: var(--ca-sans); font-size: 1.25rem; padding: 0.3rem 0; }
-.ca-stat-sub { margin-top: 0.15rem; font-size: 0.8125rem; color: var(--ca-muted); }
+.ca-stat-num small { font-size: 0.5em; font-weight: 600; color: var(--ca-muted); letter-spacing: 0; }
+.ca-stat-num.is-text { font-family: var(--ca-sans); font-size: 1.25rem; line-height: 1.6; display: flex; align-items: center; gap: var(--ca-s1); }
+.ca-stat-label { margin-top: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--ca-muted); }
 
+/* Empty state: one short line, a muted icon, one action button where there is one. */
 .ca-empty {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  padding: 2.5rem 1rem;
+  gap: var(--ca-s1);
+  padding: var(--ca-s4) var(--ca-s2);
   text-align: center;
   color: var(--ca-muted);
 }
 .ca-empty i { font-size: 1.75rem; line-height: 1; }
 .ca-empty p { margin: 0; font-size: 0.9375rem; }
+.ca-empty .btn { margin-top: var(--ca-s1); }
 
 /* ==========================================================================
    9. Buttons
@@ -909,25 +976,36 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   margin-bottom: 0;
   font-size: 0.875rem;
 }
+/* Tables sit directly on the page: small uppercase muted labels, thin row dividers,
+   a hover tint. The wrapper pulls the table 12px out on both sides, so cell text
+   lines up with the section heading while the hover tint has some room. */
 .table > thead > tr > th {
-  background-color: var(--ca-surface-2);
+  background-color: transparent;
   color: var(--ca-muted);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
-  border-bottom-width: 1px;
+  border-bottom: 1px solid var(--ca-line);
+  padding-top: var(--ca-s1);
+  padding-bottom: var(--ca-s1);
 }
-.table > :not(caption) > * > * { padding: 0.7rem 1rem; }
-.table-sm > :not(caption) > * > * { padding: 0.45rem 0.75rem; }
+.table > :not(caption) > * > * { padding: 0.75rem 0.75rem; }
+.table-sm > :not(caption) > * > * { padding: 0.5rem 0.75rem; }
 .table > tbody > tr:last-child > * { border-bottom: 0; }
-.ca-table-card .table > :not(caption) > * > :first-child { padding-left: 1.25rem; }
-.ca-table-card .table > :not(caption) > * > :last-child { padding-right: 1.25rem; }
-.ca-table tbody tr.ca-row-link { cursor: pointer; }
-.ca-table tbody tr.ca-row-link:hover > * { background-color: var(--ca-hover); }
+.ca-table-wrap { margin-left: -0.75rem; margin-right: -0.75rem; }
+.ca-table tbody > tr:hover > * { background-color: var(--ca-hover); }
 .ca-table .ca-row-anchor { color: inherit; text-decoration: none; font-weight: 600; }
 .ca-table .ca-row-anchor:hover { color: var(--ca-link); }
+/* The whole row is clickable when it links somewhere: the row's main link is stretched
+   over it; buttons and forms in the row stay on top and keep working. */
+.ca-table tbody tr.ca-row-link { position: relative; cursor: pointer; }
+.ca-row-link .ca-row-anchor::after { content: ""; position: absolute; inset: 0; }
+.ca-row-link .btn, .ca-row-link form, .ca-row-link a:not(.ca-row-anchor), .ca-row-link [title] { position: relative; z-index: 1; }
+.ca-row-link .ca-row-anchor:focus-visible { outline: none; }
+.ca-row-link:has(.ca-row-anchor:focus-visible) > * { background-color: var(--ca-hover); }
+.ca-row-link:has(.ca-row-anchor:focus-visible) { outline: 2px solid var(--ca-focus); outline-offset: -2px; }
 
 /* Wide tables: never wider than the page; long cells wrap. */
 .ca-fixed-table { table-layout: fixed; width: 100%; min-width: 760px; }
@@ -940,14 +1018,14 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .alert {
   --bs-alert-bg: var(--ca-alert-bg);
   --bs-alert-color: var(--ca-text);
-  --bs-alert-border-color: var(--ca-outline);
+  --bs-alert-border-color: var(--ca-line);
   --bs-alert-link-color: var(--ca-link);
   --ca-alert-accent: var(--ca-muted);
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
-  border-width: var(--ca-outline-w);
-  border-left: 6px solid var(--ca-alert-accent);
+  border-width: 1px;
+  border-left: 4px solid var(--ca-alert-accent);
   border-radius: var(--ca-radius);
   font-size: 0.9rem;
 }
@@ -986,22 +1064,22 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-badge-accent  { border-color: var(--ca-accent); color: var(--ca-link); }
 .ca-badge-tag     { border-color: var(--ca-line); background-color: var(--ca-hover); color: var(--ca-text); font-weight: 500; }
 
-/* Difficulty: small outlined pill. */
+/* Difficulty: a small coloured dot and the word (the word carries the meaning). */
 .ca-diff {
   display: inline-flex;
   align-items: center;
-  padding: 0.15rem 0.6rem;
-  border: 1.5px solid currentColor;
-  border-radius: 999px;
-  font-size: 0.75rem;
+  gap: 6px;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
   vertical-align: middle;
+  color: var(--ca-text);
 }
-.ca-diff-easy { color: var(--ca-green-fg); }
-.ca-diff-medium { color: var(--ca-amber-fg); }
-.ca-diff-hard { color: var(--ca-red-fg); }
+.ca-diff-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--ca-muted); flex-shrink: 0; }
+.ca-diff-easy .ca-diff-dot { background-color: var(--ca-green-fg); }
+.ca-diff-medium .ca-diff-dot { background-color: var(--ca-amber-fg); }
+.ca-diff-hard .ca-diff-dot { background-color: var(--ca-red-fg); }
 
 /* Verdicts (judge/includes/verdict_badge.html). */
 .ca-verdict {
@@ -1035,10 +1113,10 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.4rem 0.9rem;
-  border: var(--ca-outline-w) solid var(--ca-control-border);
+  padding: 0.375rem 0.875rem;
+  border: 1px solid var(--ca-muted-line);
   border-radius: 999px;
-  background-color: var(--ca-surface);
+  background-color: transparent;
   color: var(--ca-text);
   font-size: 0.875rem;
   font-weight: 500;
@@ -1049,14 +1127,12 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-pill:hover { background-color: var(--ca-hover); color: var(--ca-text); }
 .ca-pill.active {
   background-color: var(--ca-accent);
-  border-color: var(--ca-outline);
+  border-color: var(--ca-accent);
   color: var(--ca-on-accent);
   font-weight: 600;
 }
-[data-bs-theme="dark"] .ca-pill.active { border-color: var(--ca-accent); }
 .ca-pill-count { font-family: var(--ca-mono); font-size: 0.75rem; opacity: 0.85; }
-.ca-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-bottom: 1rem; }
-.ca-filter-label { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ca-muted); }
+.ca-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ca-s1) var(--ca-s3); margin-bottom: var(--ca-s3); }
 
 /* ==========================================================================
    14. Initials circles
@@ -1093,7 +1169,19 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
    15. Problem cards and progress
    ========================================================================== */
 
-.ca-problem-card .card-body { display: flex; flex-direction: column; gap: 0.6rem; }
+.card.ca-problem-card {
+  --bs-card-border-width: var(--ca-outline-w);
+  --bs-card-border-color: var(--ca-outline);
+  --bs-card-inner-border-radius: calc(var(--ca-radius) - var(--ca-outline-w));
+  position: relative;
+}
+.card.ca-problem-card:hover { background-color: var(--ca-surface-2); }
+[data-bs-theme="dark"] .card.ca-problem-card:hover { --bs-card-border-color: var(--ca-muted-line); }
+.ca-problem-card:has(.ca-problem-title a:focus-visible) { outline: 2px solid var(--ca-focus); outline-offset: 2px; }
+.ca-problem-card .ca-problem-title a:focus-visible { outline: none; }
+.ca-problem-card .ca-problem-title a::after { content: ""; position: absolute; inset: 0; }
+.ca-problem-card [title] { position: relative; z-index: 1; }
+.ca-problem-card .card-body { display: flex; flex-direction: column; gap: var(--ca-s1); }
 .ca-problem-card .ca-problem-title {
   margin: 0;
   font-size: 1.0625rem;
@@ -1104,7 +1192,7 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-problem-card .ca-problem-title a { color: var(--ca-text); text-decoration: none; }
 .ca-problem-card .ca-problem-title a:hover { color: var(--ca-link); }
 .ca-problem-meta { font-size: 0.8125rem; color: var(--ca-muted); }
-.ca-problem-progress { margin-top: auto; padding-top: 0.5rem; }
+.ca-problem-progress { margin-top: auto; padding-top: var(--ca-s1); }
 .ca-progress-label {
   display: flex;
   justify-content: space-between;
@@ -1119,6 +1207,8 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   --bs-progress-bar-bg: var(--ca-accent);
   --bs-progress-border-radius: 999px;
 }
+/* Thin line under a score. */
+.progress.ca-progress-thin { --bs-progress-height: 4px; margin-top: var(--ca-s1); max-width: 12rem; }
 
 /* ==========================================================================
    16. Tabs
@@ -1261,9 +1351,9 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-prose table td, .ca-prose table th { border: 1px solid var(--ca-line); padding: 0.35rem 0.6rem; }
 
 /* Key/value facts (limits, settings). */
-.ca-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0; margin: 0; }
-.ca-facts > div { padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--ca-line); }
-.ca-facts dt { font-size: 0.75rem; font-weight: 600; color: var(--ca-muted); margin-bottom: 0.15rem; }
+.ca-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--ca-s2) var(--ca-s3); margin: 0; }
+.ca-facts > div { min-width: 0; }
+.ca-facts dt { font-size: 0.75rem; font-weight: 600; color: var(--ca-muted); margin-bottom: 2px; }
 .ca-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 
 .ca-access-code {
@@ -1280,7 +1370,7 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.7rem 1.25rem;
+  padding: 0.75rem 0;
   border-bottom: 1px solid var(--ca-line);
   overflow-wrap: anywhere; /* a long unbroken title wraps instead of widening the page */
 }
@@ -1301,36 +1391,33 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-status-offline { color: var(--ca-red-fg); }
 .ca-nowrap { white-space: nowrap; }
 .ca-min-0 { min-width: 0; }
-.ca-gap-sm { gap: 0.5rem; }
 
 /* ==========================================================================
    19. Student pages: countdown, test integrity, solve page, results panel
    ========================================================================== */
 
-/* Live countdown pill (student/includes/countdown.html). */
+/* Live countdown (student/includes/countdown.html): monospace digits, no box.
+   Amber in the last 5 minutes, red at the end; the icon and the screen-reader
+   text change too, so colour is never the only signal. */
 .ca-countdown {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.4rem 0.8rem;
-  border: var(--ca-outline-w) solid var(--ca-outline);
-  border-radius: var(--ca-radius);
-  background-color: var(--ca-surface);
   color: var(--ca-text);
   font-family: var(--ca-mono);
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;
 }
 .ca-countdown i { color: var(--ca-accent); }
-.ca-countdown.is-warning { border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
+.ca-countdown.is-warning,
 .ca-countdown.is-warning i { color: var(--ca-amber-fg); }
-.ca-countdown.is-ended { border-color: var(--ca-red-fg); color: var(--ca-red-fg); }
+.ca-countdown.is-ended,
 .ca-countdown.is-ended i { color: var(--ca-red-fg); }
-/* Inside the dark highlight card the dark tokens apply already; use the page background for contrast. */
-.ca-countdown.is-dark { background-color: var(--ca-bg); }
+.ca-topbar .ca-countdown { flex-shrink: 0; }
+.ca-highlight .ca-countdown { font-size: 1.5rem; }
 
 /* "You left the test window" bar: floats under the top bar until closed. */
 .ca-switch-bar {
@@ -1365,18 +1452,12 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   font-size: 0.8125rem;
 }
 
-/* Limits under the statement. */
-.ca-facts-top { border-top: 1px solid var(--ca-line); }
-.ca-facts-top > div { border-bottom: 0; }
-
 /* Public examples. */
 .ca-examples > li { display: block; }
 .ca-example-title { font-weight: 600; margin-bottom: 0.5rem; }
 .ca-example-label { font-size: 0.75rem; font-weight: 600; color: var(--ca-muted); margin-bottom: 0.25rem; }
 
 /* Editor. */
-.ca-editor-head { flex-wrap: wrap; }
-.ca-language-select { width: auto; min-width: 8.5rem; }
 .ca-editor { min-height: 22rem; resize: vertical; }
 .ca-editor[readonly] { opacity: 0.85; cursor: default; }
 
@@ -1416,15 +1497,182 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   gap: 0.5rem;
   padding: 1rem 1.25rem 0.5rem;
 }
-.ca-result-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: 0.75rem;
-  padding: 0.5rem 1.25rem 1rem;
+.ca-result-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ca-s1) var(--ca-s3);
+  padding: 0 1.25rem var(--ca-s2);
+  font-size: 0.8125rem;
+  color: var(--ca-muted);
 }
-.ca-result-stat-value { font-weight: 600; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.ca-result-meta strong { color: var(--ca-text); font-weight: 600; }
 .ca-code-sm { max-height: 14rem; font-size: 0.75rem; }
 .ca-result-pad { padding: 0 1.25rem 1rem; }
 .ca-test-list { border-top: 1px solid var(--ca-line); }
-.ca-test-list > li { display: block; }
+.ca-test-list > li { display: block; padding-left: 1.25rem; padding-right: 1.25rem; }
 .ca-test-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* ==========================================================================
+   20. Test result strip: one small square per test case, coloured by verdict
+   (judge/includes/test_strip.html, and built the same way in student.js).
+   Every square has a title and a screen-reader label; hidden tests carry a
+   lock; the "X of Y" text sits next to it.
+   ========================================================================== */
+
+.ca-strip-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.ca-strip { display: inline-flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.ca-strip-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  line-height: 1;
+}
+.ca-strip-cell i { font-size: 8px; line-height: 1; }
+.ca-s-ac    { background-color: var(--ca-green); border-color: var(--ca-green); color: var(--ca-on-solid); }
+.ca-s-fail  { background-color: var(--ca-red); border-color: var(--ca-red); color: var(--ca-on-solid); }
+.ca-s-ce    { background-color: var(--ca-darkred); border-color: var(--ca-darkred-border); color: var(--ca-on-solid); }
+.ca-s-limit { background-color: transparent; border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
+.ca-s-ie    { background-color: var(--ca-grey); border-color: var(--ca-grey); color: var(--ca-on-solid); }
+.ca-s-none,
+.ca-s-other { background-color: var(--ca-track); border-color: var(--ca-muted-line); color: var(--ca-muted); }
+.ca-strip-more { align-self: center; font-size: 0.75rem; color: var(--ca-muted); }
+.ca-strip-count { font-family: var(--ca-mono); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.ca-strip-sm .ca-strip-cell { width: 12px; height: 12px; border-width: 1px; border-radius: 2px; }
+.ca-strip-sm .ca-strip-cell i { font-size: 6px; }
+.ca-strip-sm .ca-strip { gap: 2px; }
+.ca-strip-sm .ca-strip-count { font-size: 0.75rem; color: var(--ca-muted); }
+
+/* ==========================================================================
+   21. Split workspace: solve page and Try code. Statement on the left (scrolls
+   on its own), editor workbench on the right, a drag handle between them
+   (static/js/codearena.js). Below 1200px the columns stack.
+   ========================================================================== */
+
+.ca-split { display: flex; flex-direction: column; gap: var(--ca-s3); }
+.ca-split-handle { display: none; }
+.ca-split-left .ca-prose { margin-bottom: var(--ca-s3); }
+.ca-pane-head { margin-bottom: var(--ca-s3); }
+.ca-pane-head .ca-page-title { font-size: 1.5rem; }
+
+@media (min-width: 1200px) {
+  .ca-split {
+    display: grid;
+    grid-template-columns: minmax(0, var(--ca-split-left, 45%)) 16px minmax(0, 1fr);
+    gap: 0;
+    height: calc(100vh - var(--ca-topbar-h) - 2 * var(--ca-s2));
+    height: calc(100svh - var(--ca-topbar-h) - 2 * var(--ca-s2));
+    min-height: 32rem;
+  }
+  .ca-split.ca-split-try {
+    height: calc(100vh - var(--ca-topbar-h) - var(--ca-s5));
+    height: calc(100svh - var(--ca-topbar-h) - var(--ca-s5));
+  }
+  /* 4px of room on the left (pulled back by the margin) so focus rings near the edge are not cut off by the scroll box. */
+  .ca-split-left { min-height: 0; overflow-y: auto; margin-left: -4px; padding: 4px var(--ca-s2) 4px 4px; scrollbar-width: thin; }
+  .ca-split-right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .ca-split-handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: col-resize;
+    touch-action: none;
+    border-radius: var(--ca-radius-sm);
+  }
+  .ca-split-handle::before {
+    content: "";
+    width: 4px;
+    height: 2.5rem;
+    border-radius: 999px;
+    background-color: var(--ca-muted-line);
+  }
+  .ca-split-handle:hover::before,
+  .ca-split-handle.is-dragging::before { background-color: var(--ca-accent); }
+  .ca-split-handle:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: -2px; }
+  .ca-split.is-dragging { cursor: col-resize; user-select: none; }
+}
+
+/* The workbench: one outlined tool. Bar (language, Run, Submit) on top, the dark
+   editor filling the height, results docked underneath with two tabs. */
+.ca-bench {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background-color: var(--ca-surface);
+  border: var(--ca-outline-w) solid var(--ca-outline);
+  border-radius: var(--ca-radius);
+  overflow: hidden;
+}
+.ca-bench-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ca-s1);
+  padding: var(--ca-s1) 0.75rem;
+  border-bottom: 1px solid var(--ca-line);
+}
+.ca-bench-bar .form-select { width: auto; min-width: 8.5rem; }
+.ca-bench-bar .ca-paste-note { margin-top: 0; }
+.ca-bench-note { font-size: 0.8125rem; color: var(--ca-muted); }
+.ca-bench-editor { display: flex; flex-direction: column; background-color: var(--ca-code-bg); }
+.ca-bench-editor > textarea {
+  flex: 1 1 auto;
+  min-height: 22rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 0;
+  resize: vertical;
+}
+.ca-bench-editor > textarea:focus { outline: 2px solid var(--ca-focus); outline-offset: -2px; }
+.ca-bench-errors { padding: var(--ca-s1) 0.75rem 0; background-color: var(--ca-surface); }
+.ca-bench-dock { display: flex; flex-direction: column; border-top: 1px solid var(--ca-line); }
+/* The baseline is an inset line, so the active underline never sticks out (no stray scrollbar). */
+.ca-dock-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ca-s1);
+  padding: 0 0.75rem 0 var(--ca-s1);
+  box-shadow: inset 0 -1px 0 var(--ca-line);
+  flex-shrink: 0;
+}
+.ca-dock-tabs { display: flex; flex-wrap: nowrap; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.ca-dock-tabs .nav-link {
+  padding: var(--ca-s1) 0.625rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--ca-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ca-dock-tabs .nav-link:hover { color: var(--ca-text); }
+.ca-dock-tabs .nav-link.active { color: var(--ca-text); border-bottom-color: var(--ca-accent); }
+.ca-dock-tabs .nav-link:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: -2px; box-shadow: none; }
+.ca-dock-link { margin-left: auto; font-size: 0.8125rem; white-space: nowrap; }
+.ca-dock-body { min-height: 0; max-height: 28rem; overflow-y: auto; }
+.ca-dock-pad { padding: 0.75rem 1rem; }
+.ca-dock-list > li { padding-left: 1rem; padding-right: 1rem; }
+.ca-dock-body .ca-empty { padding: var(--ca-s3) var(--ca-s2); }
+/* The panes scroll inside the dock: draw their focus ring inside. */
+.ca-dock-body > .tab-pane:focus-visible { outline-offset: -2px; }
+
+@media (min-width: 1200px) {
+  .ca-split .ca-bench { flex: 1 1 auto; min-height: 0; }
+  .ca-split .ca-bench-editor { flex: 1 1 auto; min-height: 8rem; }
+  .ca-split .ca-bench-editor > textarea { min-height: 0; height: 100%; resize: none; }
+  .ca-split .ca-bench-dock { flex: 0 0 38%; min-height: 9rem; }
+  .ca-split .ca-dock-body { flex: 1 1 auto; max-height: none; }
+}

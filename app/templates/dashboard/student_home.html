@@ -5,87 +5,101 @@
 
 {% block content %}
   <div class="ca-page-head">
-    <div class="d-flex align-items-center gap-3">
-      {% include "includes/avatar.html" with person=user size="lg" %}
-      <div>
-        <h1 class="ca-page-title">Welcome, {{ user.display_name }}</h1>
-        <p class="ca-page-sub">Your tests and results.</p>
-      </div>
+    <div class="ca-min-0">
+      <h1 class="ca-greeting">Welcome back, {{ user.display_name }}</h1>
+      <p class="ca-today">{% now "l j F Y" %}</p>
     </div>
     <div class="ca-page-actions">
       <a class="btn btn-primary" href="{% url 'student_join' %}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join a test</a>
     </div>
   </div>
 
-  <div class="row g-3">
-    <div class="col-lg-8">
-      <div class="row g-3">
-        <div class="col-md-6">
-          <div class="card h-100">
-            <div class="ca-card-head"><h2>Upcoming tests</h2>{% if upcoming %}<span class="ca-card-sub">{{ upcoming|length }}</span>{% endif %}</div>
-            {% if upcoming %}
-              <ul class="ca-list">
-                {% for attempt in upcoming %}
-                  <li>
-                    <div class="ca-min-0">
-                      <a class="fw-semibold" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
-                      <div class="small text-muted">
-                        {% if attempt.current_state == "ready" %}
-                          Open now · start before <span class="ca-num">{{ attempt.exam.closes_at|date:"Y-m-d H:i" }}</span>
-                        {% else %}
-                          Starts <span class="ca-num">{{ attempt.exam.opens_at|date:"Y-m-d H:i" }}</span> · {{ attempt.exam.duration_minutes }} min
-                        {% endif %}
-                      </div>
-                    </div>
-                    {% if attempt.current_state == "ready" %}
-                      <a class="btn btn-sm btn-primary" href="{% url 'student_test' attempt.exam_id %}">Start</a>
-                    {% else %}
-                      {% include "student/includes/attempt_state.html" with state=attempt.current_state %}
-                    {% endif %}
-                  </li>
-                {% endfor %}
-              </ul>
-            {% else %}
-              {% include "includes/empty_state.html" with icon="calendar-event" text="Nothing here yet." %}
-            {% endif %}
-          </div>
-        </div>
-        <div class="col-md-6">
-          <div class="card h-100">
-            <div class="ca-card-head"><h2>Recent results</h2></div>
-            {% if finished %}
-              <ul class="ca-list">
-                {% for attempt in finished %}
-                  <li>
-                    <div class="ca-min-0">
-                      <a class="fw-semibold" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
-                      <div class="small text-muted">Ended <span class="ca-num">{{ attempt.submitted_at|default:attempt.deadline|date:"Y-m-d H:i" }}</span></div>
-                    </div>
-                    <div class="text-end">{% include "student/includes/result_cell.html" %}</div>
-                  </li>
-                {% endfor %}
-              </ul>
-            {% else %}
-              {% include "includes/empty_state.html" with icon="bar-chart" text="Nothing here yet." %}
-            {% endif %}
-          </div>
-        </div>
-      </div>
+  {# ---------- Stats strip ---------- #}
+  <div class="ca-stats">
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ stats.running }}</div>
+      <div class="ca-stat-label">In progress</div>
     </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ stats.upcoming }}</div>
+      <div class="ca-stat-label">Upcoming</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ stats.finished }}</div>
+      <div class="ca-stat-label">Finished</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ stats.joined }}</div>
+      <div class="ca-stat-label"><a href="{% url 'student_tests' %}">Tests joined</a></div>
+    </div>
+  </div>
+
+  <div class="row g-5">
+    <div class="col-lg-8">
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Upcoming tests</h2></div>
+        {% if upcoming %}
+          <ul class="ca-list">
+            {% for attempt in upcoming %}
+              <li>
+                <div class="ca-min-0">
+                  <a class="fw-semibold" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
+                  <div class="small text-muted">
+                    {% if attempt.current_state == "ready" %}
+                      Open now · start before <span class="ca-num">{{ attempt.exam.closes_at|date:"Y-m-d H:i" }}</span>
+                    {% else %}
+                      Starts <span class="ca-num">{{ attempt.exam.opens_at|date:"Y-m-d H:i" }}</span> · {{ attempt.exam.duration_minutes }} min
+                    {% endif %}
+                  </div>
+                </div>
+                {% if attempt.current_state == "ready" %}
+                  <a class="btn btn-sm btn-primary" href="{% url 'student_test' attempt.exam_id %}">Start<span class="visually-hidden"> {{ attempt.exam.title }}</span></a>
+                {% else %}
+                  {% include "student/includes/attempt_state.html" with state=attempt.current_state %}
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% url 'student_join' as join_url %}
+          {% include "includes/empty_state.html" with icon="calendar-event" text="No upcoming tests." action_url=join_url action_label="Join a test" action_icon="box-arrow-in-right" %}
+        {% endif %}
+      </section>
+
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Recent results</h2></div>
+        {% if finished %}
+          <ul class="ca-list">
+            {% for attempt in finished %}
+              <li>
+                <div class="ca-min-0">
+                  <a class="fw-semibold" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
+                  <div class="small text-muted">Ended <span class="ca-num">{{ attempt.submitted_at|default:attempt.deadline|date:"Y-m-d H:i" }}</span></div>
+                </div>
+                <div class="text-end">{% include "student/includes/result_cell.html" %}</div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% include "includes/empty_state.html" with icon="bar-chart" text="No results yet." %}
+        {% endif %}
+      </section>
+    </div>
+
     <div class="col-lg-4">
       <div class="ca-highlight" data-bs-theme="dark">
         <div class="ca-hl-body">
           {% if active %}
             <h2 class="ca-hl-title"><i class="bi bi-play-circle" aria-hidden="true"></i>Active test</h2>
             <p class="ca-hl-sub mb-2">{{ active.exam.title }}</p>
-            <div class="mb-3">{% include "student/includes/countdown.html" with until=active.deadline reload=True dark=True %}</div>
+            <div class="mb-3">{% include "student/includes/countdown.html" with until=active.deadline reload=True %}</div>
             <a class="btn btn-primary" href="{% url 'student_test' active.exam_id %}"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i>Open test</a>
             {% if more_running %}
               <ul class="ca-hl-list mt-3">
                 {% for attempt in more_running %}
                   <li>
                     <span class="ca-hl-item-title">{{ attempt.exam.title }}</span>
-                    <a class="ca-fix-link" href="{% url 'student_test' attempt.exam_id %}">Open</a>
+                    <a class="ca-fix-link" href="{% url 'student_test' attempt.exam_id %}">Open<span class="visually-hidden"> {{ attempt.exam.title }}</span></a>
                   </li>
                 {% endfor %}
               </ul>
@@ -99,7 +113,7 @@
                   <p class="small mb-3">Open now. Your timer starts when you press Start test.</p>
                   <a class="btn btn-primary" href="{% url 'student_test' soonest.exam_id %}">Go to the test</a>
                 {% else %}
-                  {% include "student/includes/countdown.html" with until=soonest.exam.opens_at reload=True ended_text="Opening…" dark=True %}
+                  {% include "student/includes/countdown.html" with until=soonest.exam.opens_at reload=True ended_text="Opening…" %}
                 {% endif %}
               {% endwith %}
             {% else %}

@@ -3,9 +3,14 @@
 
 {% block title %}{{ exam.title }}{% endblock %}
 
+{# The countdown sits in the top bar on test pages. #}
+{% block topbar_extra %}
+  {% if state == "running" %}{% include "student/includes/countdown.html" with until=deadline reload=True %}{% endif %}
+{% endblock %}
+
 {% block content %}
   <a class="ca-back" href="{% url 'student_tests' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>My tests</a>
-  <div class="ca-page-head mb-3">
+  <div class="ca-page-head">
     <div class="ca-min-0">
       <h1 class="ca-page-title">{{ exam.title }}</h1>
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
@@ -15,7 +20,6 @@
     </div>
     {% if state == "running" %}
       <div class="ca-page-actions align-items-center">
-        {% include "student/includes/countdown.html" with until=deadline reload=True %}
         <form method="post" action="{% url 'student_test_finish' exam.pk %}" class="m-0" data-ca-confirm="Finish the test now? You cannot run or submit code afterwards.">
           {% csrf_token %}
           <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-flag" aria-hidden="true"></i>Finish test</button>
@@ -38,10 +42,10 @@
 
   {# ================= Not started ================= #}
   {% if state == "upcoming" or state == "ready" or state == "missed" %}
-    <div class="row g-3">
+    <div class="row g-5">
       <div class="col-lg-7">
-        <div class="card">
-          <div class="card-header">About this test</div>
+        <section class="ca-section">
+          <div class="ca-section-head"><h2>About this test</h2></div>
           <dl class="ca-facts">
             <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|date:"Y-m-d H:i" }}</dd></div>
             <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|date:"Y-m-d H:i" }}</dd></div>
@@ -50,7 +54,7 @@
             <div><dt>Languages</dt><dd>{{ exam.get_allowed_languages_display|join:", " }}</dd></div>
             <div><dt>Submissions per problem</dt><dd class="ca-num">{{ exam.max_submissions_per_problem }}</dd></div>
           </dl>
-        </div>
+        </section>
       </div>
       <div class="col-lg-5">
         {% if state == "upcoming" %}
@@ -58,29 +62,26 @@
             <div class="ca-hl-body">
               <h2 class="ca-hl-title"><i class="bi bi-calendar-event" aria-hidden="true"></i>Not open yet</h2>
               <p class="ca-hl-sub">This test opens on {{ exam.opens_at|date:"l j F, H:i" }}. Keep this page open: it reloads by itself when the test opens.</p>
-              {% include "student/includes/countdown.html" with until=exam.opens_at reload=True ended_text="Opening…" dark=True %}
+              {% include "student/includes/countdown.html" with until=exam.opens_at reload=True ended_text="Opening…" %}
             </div>
           </div>
         {% elif state == "ready" %}
-          <div class="card">
-            <div class="ca-card-head"><h2>Before you start</h2></div>
-            <ul class="ca-list ca-rules">
+          <section class="ca-section">
+            <div class="ca-section-head"><h2>Before you start</h2></div>
+            <ul class="ca-list ca-rules mb-4">
               <li><span><i class="bi bi-stopwatch" aria-hidden="true"></i>You get {{ exam.duration_minutes }} minutes from the moment you press Start, but the test ends at {{ exam.closes_at|date:"H:i" }} on {{ exam.closes_at|date:"j F" }} at the latest.</span></li>
               <li><span><i class="bi bi-floppy" aria-hidden="true"></i>Your code is saved automatically.</span></li>
               <li><span><i class="bi bi-window-stack" aria-hidden="true"></i>Every time you leave this window it is recorded. Your teacher sees the count.</span></li>
               <li><span><i class="bi bi-clipboard-x" aria-hidden="true"></i>Paste is disabled in the code editor.</span></li>
             </ul>
-            <div class="card-body">
-              <form method="post" action="{% url 'student_test_start' exam.pk %}" class="m-0">
-                {% csrf_token %}
-                <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i>Start test</button>
-              </form>
-            </div>
-          </div>
+            <form method="post" action="{% url 'student_test_start' exam.pk %}" class="m-0">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i>Start test</button>
+            </form>
+          </section>
         {% else %}
-          <div class="card">
-            {% include "includes/empty_state.html" with icon="x-circle" text="This test closed before you started it." %}
-          </div>
+          {% url 'student_tests' as tests_url %}
+          {% include "includes/empty_state.html" with icon="x-circle" text="This test closed before you started it." action_url=tests_url action_label="Back to my tests" %}
         {% endif %}
       </div>
     </div>
@@ -88,39 +89,34 @@
   {# ================= Started (running or finished) ================= #}
   {% else %}
     {% if state == "finished" %}
-      <div class="row g-3 mb-3">
-        <div class="col-md-6">
-          <div class="card ca-stat h-100"><div class="card-body">
-            <div class="ca-stat-label">Status</div>
-            <div class="ca-stat-value ca-stat-text">{% if attempt.submitted_at %}You finished this test{% else %}Time is up{% endif %}</div>
-            <div class="ca-stat-sub">Ended {{ attempt.submitted_at|default:deadline|date:"Y-m-d H:i" }}</div>
-          </div></div>
+      <div class="ca-stats">
+        <div class="ca-stat">
+          <div class="ca-stat-num is-text">{% if attempt.submitted_at %}You finished this test{% else %}Time is up{% endif %}</div>
+          <div class="ca-stat-label">Ended <span class="ca-num">{{ attempt.submitted_at|default:deadline|date:"Y-m-d H:i" }}</span></div>
         </div>
-        <div class="col-md-6">
-          <div class="card ca-stat h-100"><div class="card-body">
+        <div class="ca-stat">
+          {% if exam.results_released %}
+            <div class="ca-stat-num">{{ marks|floatformat:"-2" }}<small> / {{ out_of }}</small></div>
             <div class="ca-stat-label">Marks</div>
-            {% if exam.results_released %}
-              <div class="ca-stat-value">{{ marks|floatformat:"-2" }}<span class="text-muted fs-6 fw-semibold"> / {{ out_of }}</span></div>
-            {% else %}
-              <div class="ca-stat-value ca-stat-text">Results not released yet</div>
-              <div class="ca-stat-sub">Your teacher releases them after marking.</div>
-            {% endif %}
-          </div></div>
+          {% else %}
+            <div class="ca-stat-num is-text">Results not released yet</div>
+            <div class="ca-stat-label">Your teacher releases them after marking.</div>
+          {% endif %}
         </div>
       </div>
     {% endif %}
 
-    <div class="card ca-table-card">
-      <div class="ca-card-head"><h2>Problems</h2><span class="ca-card-sub">{{ rows|length }} in this test</span></div>
+    <section class="ca-section">
+      <div class="ca-section-head"><h2>Problems</h2><span class="ca-section-sub">{{ rows|length }} in this test</span></div>
       {% if rows %}
-        <div class="table-responsive">
+        <div class="table-responsive ca-table-wrap">
           <table class="table ca-table align-middle">
             <thead>
               <tr><th>#</th><th>Problem</th><th>Difficulty</th><th class="text-end">Marks</th><th>Your best</th><th class="text-end">Submissions</th><th class="text-end"></th></tr>
             </thead>
             <tbody>
               {% for row in rows %}
-                <tr>
+                <tr class="ca-row-link">
                   <td class="ca-num">{{ forloop.counter }}</td>
                   <td><a class="ca-row-anchor" href="{% url 'student_solve' exam.pk row.problem.pk %}">{{ row.problem.title }}</a></td>
                   <td>{% include "problems/includes/difficulty_pill.html" with problem=row.problem %}</td>
@@ -148,7 +144,7 @@
       {% else %}
         {% include "includes/empty_state.html" with icon="journal-code" text="This test has no problems." %}
       {% endif %}
-    </div>
+    </section>
   {% endif %}
 {% endblock %}
 

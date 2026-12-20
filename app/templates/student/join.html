@@ -10,28 +10,24 @@
     </div>
   </div>
 
-  <div class="row g-3">
-    <div class="col-lg-6">
-      <div class="card">
-        <div class="card-body">
-          <form method="post" novalidate>
-            {% csrf_token %}
-            {% include "includes/form_fields.html" %}
-            <button type="submit" class="btn btn-primary"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join test</button>
-          </form>
-        </div>
-      </div>
+  <div class="row g-5">
+    <div class="col-lg-5">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <button type="submit" class="btn btn-primary"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join test</button>
+      </form>
     </div>
-    <div class="col-lg-6">
-      <div class="card">
-        <div class="ca-card-head"><h2>How tests work</h2></div>
+    <div class="col-lg-7">
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>How tests work</h2></div>
         <ul class="ca-list ca-rules">
           <li><span><i class="bi bi-calendar-event" aria-hidden="true"></i>You can join a test before it opens. It then shows under <strong>Upcoming tests</strong> on your dashboard.</span></li>
           <li><span><i class="bi bi-stopwatch" aria-hidden="true"></i>Your timer starts when you press <strong>Start test</strong>, and stops at the latest when the test closes.</span></li>
           <li><span><i class="bi bi-floppy" aria-hidden="true"></i>Your code is saved automatically while you type.</span></li>
           <li><span><i class="bi bi-window-stack" aria-hidden="true"></i>Leaving the test window is recorded, and pasting into the code editor is turned off.</span></li>
         </ul>
-      </div>
+      </section>
     </div>
   </div>
 {% endblock %}

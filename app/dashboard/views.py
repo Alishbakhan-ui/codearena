@@ -111,7 +111,7 @@ def teacher_home(request):
             "pass_rate": pass_rate,
             "judged_week": week_counts["judged"],
         },
-        "recent_submissions": my_submissions.select_related("user", "problem")[:10],
+        "recent_submissions": my_submissions.select_related("user", "problem").prefetch_related("results")[:10],
     }
     return render(request, "dashboard/teacher_home.html", context)
 
@@ -131,11 +131,12 @@ def student_home(request):
         key=lambda a: a.exam.opens_at,
     )
     running = sorted((a for a in attempts if a.current_state == "running"), key=lambda a: a.deadline)
-    finished = sorted(
+    finished_all = sorted(
         (a for a in attempts if a.current_state == "finished"),
         key=lambda a: a.submitted_at or a.deadline,
         reverse=True,
-    )[:5]
+    )
+    finished = finished_all[:5]
     for attempt in finished:
         if attempt.exam.results_released:
             attempt.marks, attempt.out_of = attempt_marks(attempt)
@@ -145,6 +146,12 @@ def student_home(request):
         "active": running[0] if running else None,
         "more_running": running[1:],
         "finished": finished,
+        "stats": {
+            "joined": len(attempts),
+            "upcoming": len(upcoming),
+            "running": len(running),
+            "finished": len(finished_all),
+        },
         "server_now": now,
     }
     return render(request, "dashboard/student_home.html", context)

@@ -13,7 +13,7 @@
     </div>
   </div>
 
-  <form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+  <form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-4">
     <div>
       <label class="form-label small" for="filter-role">Role</label>
       <select name="role" id="filter-role" class="form-select">
@@ -37,9 +37,9 @@
     </div>
   </form>
 
-  <div class="card ca-table-card">
+  <section class="ca-section">
     {% if users %}
-      <div class="table-responsive">
+      <div class="table-responsive ca-table-wrap">
         <table class="table ca-table align-middle">
           <thead>
             <tr><th>Name</th><th>Role</th><th>Status</th><th>Email verified</th><th class="text-end">Actions</th></tr>
@@ -91,7 +91,8 @@
         </table>
       </div>
     {% else %}
-      {% include "includes/empty_state.html" with icon="people" text="No users match these filters." %}
+      {% url 'user_list' as all_users_url %}
+      {% include "includes/empty_state.html" with icon="people" text="No users match these filters." action_url=all_users_url action_label="Clear filters" %}
     {% endif %}
-  </div>
+  </section>
 {% endblock %}

@@ -38,11 +38,11 @@
 
   {% if exam.description %}<p class="mb-4">{{ exam.description|linebreaksbr }}</p>{% endif %}
 
-  <div class="row g-3 mb-4">
+  <div class="row g-5">
     <div class="col-lg-5">
-      <div class="card h-100">
-        <div class="card-header">Access</div>
-        <div class="card-body">
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Access</h2></div>
+        <div>
           <div class="small text-muted mb-1">Access code</div>
           <div class="ca-access-code mb-3">{{ exam.access_code }}</div>
           <form method="post" action="{% url 'exam_regenerate_code' exam.pk %}"
@@ -55,11 +55,11 @@
             <span class="text-muted">(stored hashed, so it cannot be shown)</span>
           </p>
         </div>
-      </div>
+      </section>
     </div>
     <div class="col-lg-7">
-      <div class="card h-100">
-        <div class="card-header">Settings</div>
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Settings</h2></div>
         <dl class="ca-facts">
           <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|date:"Y-m-d H:i" }}</dd></div>
           <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|date:"Y-m-d H:i" }}</dd></div>
@@ -70,21 +70,21 @@
           <div><dt>Counted</dt><dd>{{ exam.get_counted_submission_display }}</dd></div>
           <div><dt>Penalty per wrong attempt</dt><dd class="ca-num">{{ exam.wrong_attempt_penalty }}%</dd></div>
         </dl>
-      </div>
+      </section>
     </div>
   </div>
 
-  <div class="row g-3">
+  <div class="row g-5">
     <div class="col-lg-7">
-      <div class="card ca-table-card">
-        <div class="ca-card-head"><h2>Problems</h2><span class="ca-card-sub">{{ exam_problems|length }} in this test</span></div>
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Problems</h2><span class="ca-section-sub">{{ exam_problems|length }} in this test</span></div>
         {% if exam_problems %}
-          <div class="table-responsive">
+          <div class="table-responsive ca-table-wrap">
             <table class="table ca-table align-middle">
               <thead><tr><th>#</th><th>Problem</th><th>Difficulty</th><th class="text-end">Marks</th><th>Status</th></tr></thead>
               <tbody>
                 {% for entry in exam_problems %}
-                  <tr>
+                  <tr class="ca-row-link">
                     <td class="ca-num">{{ entry.order }}</td>
                     <td><a class="ca-row-anchor" href="{% url 'problem_detail' entry.problem.pk %}">{{ entry.problem.title }}</a></td>
                     <td>{% include "problems/includes/difficulty_pill.html" with problem=entry.problem %}</td>
@@ -96,13 +96,14 @@
             </table>
           </div>
         {% else %}
-          {% include "includes/empty_state.html" with icon="journal-code" text="No problems." %}
+          {% url 'exam_edit' exam.pk as edit_url %}
+          {% include "includes/empty_state.html" with icon="journal-code" text="No problems in this test yet." action_url=edit_url action_label="Edit test" action_icon="pencil" %}
         {% endif %}
-      </div>
+      </section>
     </div>
     <div class="col-lg-5">
-      <div class="card">
-        <div class="ca-card-head"><h2>Assigned students</h2><span class="ca-card-sub">{{ students|length }}</span></div>
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Assigned students</h2><span class="ca-section-sub">{{ students|length }}</span></div>
         {% if students %}
           <ul class="ca-list">
             {% for student in students %}
@@ -115,7 +116,7 @@
         {% else %}
           {% include "includes/empty_state.html" with icon="people" text="No students assigned yet." %}
         {% endif %}
-      </div>
+      </section>
     </div>
   </div>
 {% endblock %}

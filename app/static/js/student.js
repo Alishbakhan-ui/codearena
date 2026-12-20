@@ -295,16 +295,53 @@
     return box;
   }
 
-  function stat(label, value) {
-    var box = el("div", "ca-result-stat");
-    box.appendChild(el("div", "ca-stat-label", label));
-    if (typeof value === "string") box.appendChild(el("div", "ca-result-stat-value", value));
-    else {
-      var holder = el("div", "ca-result-stat-value");
-      holder.appendChild(value);
-      box.appendChild(holder);
+  /* Test result strip: one square per test case, coloured by verdict. Same look as
+     templates/judge/includes/test_strip.html (judge/strip.py). Each square carries only
+     the test number, hidden or public, and the verdict; hidden ones get a lock. */
+  var STRIP_TONES = { AC: "ac", WA: "fail", RE: "fail", CE: "ce", TLE: "limit", MLE: "limit", OLE: "limit", IE: "ie" };
+  var STRIP_MAX = 60;
+
+  function stripCell(number, hidden, verdict, missing) {
+    var name = verdict === "IE" ? "System error" : (VERDICTS[verdict] ? VERDICTS[verdict][2] : verdict);
+    var label = verdict
+      ? "Test " + number + ", " + (hidden ? "hidden" : "public") + ", " + name
+      : "Test " + number + ", " + missing;
+    var cell = el("span", "ca-strip-cell ca-s-" + (verdict ? (STRIP_TONES[verdict] || "other") : "none"));
+    cell.setAttribute("role", "listitem");
+    cell.title = label;
+    cell.appendChild(el("span", "visually-hidden", label));
+    if (hidden) {
+      var lock = el("i", "bi bi-lock-fill");
+      lock.setAttribute("aria-hidden", "true");
+      cell.appendChild(lock);
     }
-    return box;
+    return cell;
+  }
+
+  function resultStrip(data) {
+    var wrap = el("div", "ca-strip-wrap");
+    var strip = el("span", "ca-strip");
+    strip.setAttribute("role", "list");
+    strip.setAttribute("aria-label", "Result per test case");
+    var cells = [];
+    (data.results || []).forEach(function (row) {
+      if (!row.custom) cells.push([cells.length + 1, row.hidden, row.verdict || ""]);
+    });
+    while (cells.length < data.total) cells.push([cells.length + 1, false, ""]);
+    cells.slice(0, STRIP_MAX).forEach(function (cell) {
+      strip.appendChild(stripCell(cell[0], cell[1], cell[2], data.done ? "not run" : "waiting"));
+    });
+    if (cells.length > STRIP_MAX) strip.appendChild(el("span", "ca-strip-more", "+" + (cells.length - STRIP_MAX)));
+    if (cells.length) wrap.appendChild(strip);
+    wrap.appendChild(el("span", "ca-strip-count", data.passed + " of " + data.total));
+    return wrap;
+  }
+
+  function meta(label, value) {
+    var item = el("span", "", label + " ");
+    if (typeof value === "string") item.appendChild(el("strong", "", value));
+    else item.appendChild(value);
+    return item;
   }
 
   function labelled(label, node) {
@@ -324,19 +361,24 @@
     head.appendChild(verdictBadge(data.verdict, data.status));
     body.appendChild(head);
 
-    var stats = el("div", "ca-result-stats");
-    var statusNode = el("span", "d-inline-flex align-items-center gap-2");
+    if (data.kind !== "run" || data.total) {
+      var stripRow = el("div", "ca-result-pad");
+      stripRow.appendChild(resultStrip(data));
+      body.appendChild(stripRow);
+    }
+
+    var line = el("div", "ca-result-meta");
+    var statusNode = el("strong", "d-inline-flex align-items-center gap-2");
     if (!data.done) {
       var spinner = el("span", "spinner-border spinner-border-sm text-primary");
       spinner.setAttribute("aria-hidden", "true");
       statusNode.appendChild(spinner);
     }
     statusNode.appendChild(document.createTextNode(data.internal_error ? "System error" : data.status_display));
-    stats.appendChild(stat("Status", statusNode));
-    stats.appendChild(stat("Verdict", data.internal_error ? "System error" : (data.verdict_display || "–")));
-    stats.appendChild(stat("Passed", data.passed + " of " + data.total));
-    stats.appendChild(stat("Max time", data.max_time_ms + " ms (limit " + data.time_limit_ms + ")"));
-    body.appendChild(stats);
+    line.appendChild(meta("Status", statusNode));
+    line.appendChild(meta("Verdict", data.internal_error ? "System error" : (data.verdict_display || "–")));
+    line.appendChild(meta("Max time", data.max_time_ms + " ms (limit " + data.time_limit_ms + ")"));
+    body.appendChild(line);
 
     if (data.internal_error) {
       var alertBox = el("div", "ca-result-pad");
@@ -406,6 +448,7 @@
     var pasteNote = root.querySelector("[data-ca-paste-note]");
     var resultsBody = root.querySelector("[data-ca-results-body]");
     var resultsLink = root.querySelector("[data-ca-results-link]");
+    var resultsTab = root.querySelector("[data-ca-dock-results-tab]");
     var timeUpBox = document.querySelector("[data-ca-time-up]");
     var token = csrfToken(root);
     var submitUrl = root.getAttribute("data-submit-url");
@@ -687,9 +730,17 @@
       submitButton.disabled = value || !canWork;
     }
 
+    // Run, Submit and errors bring the Results tab of the dock to the front.
+    function showResultsTab() {
+      if (resultsTab && window.bootstrap && window.bootstrap.Tab) {
+        window.bootstrap.Tab.getOrCreateInstance(resultsTab).show();
+      }
+    }
+
     function showError(message) {
       errorText.textContent = message || "Something went wrong.";
       errorBox.hidden = false;
+      showResultsTab();
     }
 
     function hideError() { errorBox.hidden = true; }
@@ -736,6 +787,7 @@
       }, token, false).then(function (result) {
         if (result.ok) {
           if (kind === "submit") usedText.textContent = String(result.data.used);
+          showResultsTab();
           track(result.data.status_url);
           return;
         }

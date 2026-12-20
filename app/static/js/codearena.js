@@ -6,6 +6,9 @@
      the wrong theme. A click saves the choice in localStorage.
   2. Tabs that keep the open tab in the URL hash (problem page).
   3. "Try code" remembers the last language used.
+  4. Split workspace (solve page, Try code): a drag handle between the two
+     columns. Mouse, touch and pen drag it; the arrow keys move it by 2%,
+     Home/End to the limits. The width is remembered in localStorage.
 
   localStorage can throw (private mode, blocked storage), so every access is
   wrapped in try/catch and the page still works without it.
@@ -151,4 +154,76 @@
       form.addEventListener("submit", save);
     })(languageForms[f]);
   }
+
+  /* ---- 4. Split workspace drag handle --------------------------------- */
+
+  var SPLIT_MIN = 25;
+  var SPLIT_MAX = 70;
+
+  function initSplit(split) {
+    var handle = split.querySelector("[data-ca-split-handle]");
+    if (!handle) return;
+    var key = "codearena-split:" + (split.getAttribute("data-ca-split") || "default");
+    var fallback = Number(split.getAttribute("data-ca-split-default")) || 45;
+
+    function clamp(value) { return Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, value)); }
+
+    function apply(percent, remember) {
+      percent = Math.round(clamp(percent) * 10) / 10;
+      split.style.setProperty("--ca-split-left", percent + "%");
+      handle.setAttribute("aria-valuenow", String(Math.round(percent)));
+      handle.setAttribute("aria-valuetext", "Problem column " + Math.round(percent) + "% wide");
+      if (remember) writeStorage(key, String(percent));
+      return percent;
+    }
+
+    var saved = Number(readStorage(key));
+    var current = apply(saved >= SPLIT_MIN && saved <= SPLIT_MAX ? saved : fallback, false);
+
+    function percentAt(clientX) {
+      var box = split.getBoundingClientRect();
+      return box.width > 0 ? ((clientX - box.left) / box.width) * 100 : current;
+    }
+
+    var dragging = false;
+
+    handle.addEventListener("pointerdown", function (event) {
+      if (event.button !== undefined && event.button !== 0) return;
+      dragging = true;
+      try { handle.setPointerCapture(event.pointerId); } catch (error) { /* old browsers */ }
+      handle.classList.add("is-dragging");
+      split.classList.add("is-dragging");
+      event.preventDefault();
+    });
+    handle.addEventListener("pointermove", function (event) {
+      if (dragging) current = apply(percentAt(event.clientX), false);
+    });
+    function stop() {
+      if (!dragging) return;
+      dragging = false;
+      handle.classList.remove("is-dragging");
+      split.classList.remove("is-dragging");
+      current = apply(current, true);
+    }
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+    handle.addEventListener("lostpointercapture", stop);
+
+    handle.addEventListener("keydown", function (event) {
+      var next = null;
+      if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = current - 2;
+      else if (event.key === "ArrowRight" || event.key === "ArrowUp") next = current + 2;
+      else if (event.key === "Home") next = SPLIT_MIN;
+      else if (event.key === "End") next = SPLIT_MAX;
+      if (next === null) return;
+      event.preventDefault();
+      current = apply(next, true);
+    });
+
+    // Double-click puts the handle back where it started.
+    handle.addEventListener("dblclick", function () { current = apply(fallback, true); });
+  }
+
+  var splits = document.querySelectorAll("[data-ca-split]");
+  for (var sp = 0; sp < splits.length; sp++) initSplit(splits[sp]);
 })();
