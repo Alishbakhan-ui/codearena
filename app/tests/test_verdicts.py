@@ -4,14 +4,14 @@ from types import SimpleNamespace
 import pytest
 
 from judge.constants import STORED_TEXT_LIMIT, Verdict
-from judge.judging import overall_verdict, runtime_verdict, storable_text
+from judge.judging import explain_verdict, overall_verdict, runtime_verdict, storable_text
 from judge.runner import EXIT_SIGKILL, EXIT_SIGXCPU, RunOutcome
 
 LIMIT_MS = 2000
 
 
 def outcome(**changes):
-    values = dict(stdout=b"", stderr=b"", exit_code=0, time_ms=10, timed_out=False,
+    values = dict(stdout=b"", stderr=b"", exit_code=0, time_ms=10, cpu_measured=True, timed_out=False,
                   oom_killed=False, output_exceeded=False)
     values.update(changes)
     return RunOutcome(**values)
@@ -35,6 +35,40 @@ class TestRuntimeVerdict:
 
     def test_exactly_at_limit_is_fine(self):
         assert runtime_verdict(outcome(time_ms=LIMIT_MS), LIMIT_MS) is None
+
+    def test_slow_start_up_is_not_counted(self):
+        # The bug: only the CPU time counts, not container / interpreter start-up.
+        assert runtime_verdict(outcome(time_ms=40), LIMIT_MS) is None
+
+    def test_wall_time_alone_never_decides_tle(self):
+        # Killed for output after a slow start: the wall time is over the limit,
+        # but it is not CPU time, so the verdict stays OLE.
+        result = runtime_verdict(outcome(time_ms=LIMIT_MS + 1500, cpu_measured=False,
+                                         output_exceeded=True, exit_code=None), LIMIT_MS)
+        assert result == Verdict.OUTPUT_LIMIT_EXCEEDED
+
+    def test_hard_cpu_limit_sigkill_is_time_not_memory(self):
+        # A program that ignores SIGXCPU is SIGKILLed at the hard CPU limit.
+        result = runtime_verdict(outcome(time_ms=LIMIT_MS + 2000, exit_code=EXIT_SIGKILL), LIMIT_MS)
+        assert result == Verdict.TIME_LIMIT_EXCEEDED
+
+    def test_in_sandbox_wall_backstop_is_tle(self):
+        # time.sleep(10): little CPU, killed by the timer at the backstop.
+        result = runtime_verdict(outcome(time_ms=6000, timer_wall_ms=6000, wall_backstop=True,
+                                         exit_code=EXIT_SIGKILL), LIMIT_MS)
+        assert result == Verdict.TIME_LIMIT_EXCEEDED
+
+    def test_slow_docker_wall_time_does_not_matter(self):
+        # The bug: Docker took seconds, the program itself used 30 ms CPU.
+        assert runtime_verdict(outcome(time_ms=30, wall_ms=9000, docker_start_ms=12000), LIMIT_MS) is None
+
+    def test_explain_gives_the_rule(self):
+        verdict, rule = explain_verdict(outcome(time_ms=LIMIT_MS + 1), LIMIT_MS)
+        assert verdict == Verdict.TIME_LIMIT_EXCEEDED
+        assert "CPU time" in rule
+
+    def test_no_trusted_cpu_time_is_never_accepted(self):
+        assert runtime_verdict(outcome(cpu_measured=False), LIMIT_MS) == Verdict.RUNTIME_ERROR
 
     def test_output_exceeded(self):
         assert runtime_verdict(outcome(output_exceeded=True, exit_code=137), LIMIT_MS) == Verdict.OUTPUT_LIMIT_EXCEEDED

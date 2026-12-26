@@ -9,7 +9,9 @@ How one submission is run:
    volume or any container.
 2. C / C++: the source is compiled in a fresh container -> /workspace/main.
 3. Each test case runs in its own fresh container. The input is sent through
-   stdin and the output is read back with a size limit.
+   stdin and the output is read back with a size limit. The program runs
+   under codearena-timer (runners/timer/), which measures its CPU time
+   inside the container; that CPU time is the program's "Time".
 4. Every container and the volume are removed afterwards, even after errors.
 
 The output is compared with the expected output in the worker, outside the
@@ -18,10 +20,12 @@ sandbox (judge/compare.py), so a program can never see the expected answer.
 Any problem with Docker raises RunnerError, which the judge reports as an
 Internal Error (IE). It is never counted against the student.
 """
+import hmac
 import io
 import logging
 import math
 import re
+import secrets
 import socket
 import tarfile
 import threading
@@ -56,9 +60,33 @@ COMPILE_TMPFS_MB = 64  # gcc writes temporary files to /tmp.
 RUN_TMPFS_MB = 16
 PIDS_LIMIT = 64  # Stops fork bombs.
 ONE_CPU = 1_000_000_000  # In nano-CPUs.
-# The wall clock starts after Docker has started the container; this extra
-# time covers the shell starting up. The exact run time is taken from Docker.
-WALL_GRACE_SECONDS = 0.5
+
+# FIX (correct solutions got TLE on a slow machine): the time used to be
+# Docker's start -> finish time of the container, which includes starting
+# the container and the interpreter (over 2 s on a busy laptop). Now the
+# verdict uses the CPU time (user + system) of the program itself, measured
+# inside the container by this small wrapper (runners/timer/codearena-timer.c,
+# compiled into both runner images). Its report is protected by a per-run
+# secret nonce; see _parse_timer_report and the notes in the C source.
+TIMER_PATH = "/usr/local/bin/codearena-timer"
+# Only the end of stderr is needed to find the report (at most ~200 bytes).
+STDERR_TAIL_BYTES = 512
+# Wall-clock backstop for programs that sleep or block (they use no CPU):
+# killed after max(3 x time limit, time limit + 3 s) -> TLE. It is enforced
+# INSIDE the sandbox by the timer and counted from the moment the program
+# starts, so Docker's own delays never count.
+WALL_BACKSTOP_FACTOR = 3
+WALL_BACKSTOP_EXTRA_MS = 3000
+# FIX (a correct a+b got TLE at 6000 ms, exit 0, right output, while the
+# Docker daemon was overloaded: a ping took 12 s): the worker used to enforce
+# the backstop itself, on its own clock, while reading the attach stream.
+# With a slow daemon the input reaches the program late and the end of the
+# stream reaches the worker late, so the deadline passed although the
+# program had finished with little CPU, and the timer's report (already
+# received) was thrown away. Now the worker's deadline is only a last resort
+# for a sandbox that never ends: the in-sandbox backstop plus this much time
+# for a slow Docker daemon. If it passes, see _run_container.
+DOCKER_SLACK_SECONDS = 30
 
 # FIX (OLE/TLE ended as IE): kill / stop / remove / wait calls that clean up a
 # sandbox use their own Docker client with this short timeout, so a slow or
@@ -129,16 +157,38 @@ class RunOutcome:
     stdout: bytes  # At most MAX_OUTPUT_BYTES + 1 bytes.
     stderr: bytes  # At most MAX_STDERR_BYTES bytes.
     exit_code: int | None
+    # Shown as "Time". With cpu_measured: the program's CPU time (user +
+    # system, all its processes). Otherwise (killed by us, or the timer was
+    # killed): only the wall time, which must NOT decide a TLE by itself.
     time_ms: int
-    timed_out: bool  # We killed it at the wall time limit.
+    cpu_measured: bool
+    timed_out: bool  # Still running at the worker's last-resort deadline; we killed it.
     oom_killed: bool  # The kernel killed it for using too much memory.
     output_exceeded: bool  # It printed more than the output limit.
+    # For the logs and judge_selftest (not needed for the verdict except
+    # wall_backstop):
+    wall_backstop: bool = False  # The timer killed it at the in-sandbox wall-clock backstop.
+    timer_wall_ms: int | None = None  # Inside the sandbox: program start -> end (from the report).
+    # The program's CPU time from the report, ALSO when time_ms shows the
+    # wall time (after the backstop). None: no report.
+    cpu_ms: int | None = None
+    # Diagnostics from the report (None: no report / older format):
+    user_ms: int | None = None
+    sys_ms: int | None = None
+    major_faults: int | None = None  # Pages read from disk: memory pressure.
+    involuntary_switches: int | None = None  # Preempted: starved of CPU.
+    wall_ms: int = 0  # Worker side: container started -> end of stream (includes Docker delays).
+    docker_start_ms: int = 0  # How long creating + starting the container took.
+    report_note: str = ""  # Whether / why not the timer's report was found.
+    stderr_tail: bytes = b""  # Raw end of stderr, report included.
 
 
 @dataclass
 class _Streams:
     stdout: bytearray = field(default_factory=bytearray)
     stderr: bytearray = field(default_factory=bytearray)
+    stderr_total: int = 0  # All stderr bytes received, kept or not.
+    stderr_tail: bytearray = field(default_factory=bytearray)  # The last STDERR_TAIL_BYTES of stderr.
     timed_out: bool = False
     output_exceeded: bool = False
 
@@ -262,7 +312,9 @@ class Sandbox:
         outcome = self._run_container(
             command,
             stdin=None,
-            wall_seconds=COMPILE_TIME_LIMIT_SECONDS,
+            # The compiler's CPU is capped by ulimit -t above; the extra time
+            # is for a slow Docker daemon (see DOCKER_SLACK_SECONDS).
+            wall_seconds=COMPILE_TIME_LIMIT_SECONDS + DOCKER_SLACK_SECONDS,
             memory_mb=COMPILE_MEMORY_MB,
             tmpfs_mb=COMPILE_TMPFS_MB,
             volume_mode="rw",  # The compiler writes /workspace/main.
@@ -280,14 +332,34 @@ class Sandbox:
 
     def run(self, stdin_text):
         """Run the program once with `stdin_text` as its input."""
-        # CPU time limit (whole seconds) as a second guard next to the wall clock.
-        cpu_seconds = math.ceil(self.time_limit_ms / 1000) + 1
+        # Hard CPU cap (whole seconds) a little above the time limit, next to
+        # the CPU time check and the wall-clock backstop. The soft limit sends
+        # SIGXCPU (-> TLE); the hard limit, one second later, sends SIGKILL in
+        # case the program catches or ignores SIGXCPU (the timer's report
+        # then shows CPU time over the limit -> still TLE, not MLE).
+        # (With soft == hard the kernel sends SIGKILL straight away.)
+        cpu_soft_seconds = math.ceil(self.time_limit_ms / 1000) + 1
+        cpu_hard_seconds = cpu_soft_seconds + 1
+        # A new secret for every run. It reaches the timer ONLY as the first
+        # line of stdin (not via the command line or environment, which the
+        # program could read in /proc), and the timer reads it before the
+        # program starts. Only a report carrying it is believed.
+        nonce = secrets.token_hex(16)
         # "env -i": the program gets NO environment variables except PATH.
-        command = f"ulimit -t {cpu_seconds}; exec env -i PATH={SAFE_PATH} {self.config.run_command}"
+        # The timer enforces the wall-clock backstop itself (first argument).
+        backstop_ms = wall_backstop_ms(self.time_limit_ms)
+        command = (
+            # Soft first: while the soft limit is still "unlimited", lowering
+            # the hard limit below it would fail.
+            f"ulimit -S -t {cpu_soft_seconds}; ulimit -H -t {cpu_hard_seconds}; "
+            f"exec env -i PATH={SAFE_PATH} {TIMER_PATH} {backstop_ms} {self.config.run_command}"
+        )
         return self._run_container(
             command,
-            stdin=stdin_text.encode("utf-8"),
-            wall_seconds=self.time_limit_ms / 1000 + WALL_GRACE_SECONDS,
+            stdin=f"{nonce}\n".encode("ascii") + stdin_text.encode("utf-8"),
+            # Last resort only (see DOCKER_SLACK_SECONDS).
+            wall_seconds=backstop_ms / 1000 + DOCKER_SLACK_SECONDS,
+            timer_nonce=nonce,
             memory_mb=self.memory_limit_mb,
             tmpfs_mb=RUN_TMPFS_MB,
             volume_mode="ro",  # The program cannot change its own files.
@@ -326,14 +398,19 @@ class Sandbox:
         }
 
     def _run_container(self, command, *, stdin, wall_seconds, memory_mb, tmpfs_mb, volume_mode,
-                       stdout_limit, stop_at_output_limit):
+                       stdout_limit, stop_at_output_limit, timer_nonce=None):
         container = None
         attach = None
         try:
             with _platform_errors("Running the sandbox"):
+                creating = time.monotonic()
                 container = self.client.containers.create(
                     command=["sh", "-c", command],
-                    stdin_open=stdin is not None,  # Docker closes stdin when we finish sending.
+                    # With stdin_open (and no detach) docker-py also sets
+                    # StdinOnce: Docker closes the program's stdin when we
+                    # shut down our sending side (_send_stdin), so a program
+                    # reading until end-of-file does not wait forever.
+                    stdin_open=stdin is not None,
                     **self._container_options(volume_mode, memory_mb, tmpfs_mb),
                 )
                 # Attach BEFORE starting, so no output can be missed.
@@ -345,17 +422,34 @@ class Sandbox:
 
                 container.start()
                 started = time.monotonic()
+                docker_start_ms = int((started - creating) * 1000)
 
                 if stdin is not None:
-                    # Send the input in a separate thread, so a program that does
-                    # not read its input cannot block us from reading its output.
+                    # Send the nonce line + input in a separate thread, so a
+                    # program that does not read its input cannot block us
+                    # from reading its output. Afterwards our sending side is
+                    # shut down: the program sees end-of-file on stdin.
                     threading.Thread(target=_send_stdin, args=(connection, stdin), daemon=True).start()
 
+                # Read stdout and stderr (Docker's multiplexed attach stream,
+                # demultiplexed in _read_streams) until the stream ends, which
+                # Docker does once the container has exited.
                 streams = _read_streams(connection, started + wall_seconds, stdout_limit, stop_at_output_limit)
                 # How long it had run when we decided (it is killed right after).
                 decided_ms = int((time.monotonic() - started) * 1000)
+                if timer_nonce:
+                    report, note = _find_timer_report(streams.stderr_tail, timer_nonce)
+                else:
+                    report, note = None, "no timer (compile step)"
+                facts = {"docker_start_ms": docker_start_ms, "wall_ms": decided_ms, "report_note": note}
 
-                if streams.timed_out or (streams.output_exceeded and stop_at_output_limit):
+                killed_for_output = streams.output_exceeded and stop_at_output_limit
+                if streams.timed_out or killed_for_output:
+                    running = None
+                    if streams.timed_out and report is None and timer_nonce:
+                        # Ask BEFORE killing whether it is still running.
+                        running = _container_running(self.control_client, container.id)
+
                     # FIX (OLE/TLE ended as IE, sandbox left running):
                     # Once we stop reading, the program blocks writing to a
                     # full pipe and Docker cannot finish copying its output to
@@ -368,26 +462,53 @@ class Sandbox:
                     # 2. THEN kill it, with a short timeout (fallback: force remove).
                     if not _stop_container(self.control_client, container.id):
                         raise RunnerError(f"Could not stop sandbox container {container.id[:12]}.")
+
+                    if streams.timed_out and report is not None and not killed_for_output:
+                        # The program HAD finished (the report came) but Docker
+                        # was too slow to end the stream: judge it normally.
+                        logger.warning(
+                            "Sandbox %s: the timer's report arrived but the output stream did not end "
+                            "within %.0f s (slow Docker daemon); judging from the report.",
+                            container.id[:12], wall_seconds,
+                        )
+                        streams.timed_out = False
+                        state = self._final_state(container.id, required=False)
+                        return _make_outcome(streams, state, report, facts)
+
+                    if streams.timed_out and timer_nonce and report is None and running is not True:
+                        # The in-sandbox backstop ends every program long before
+                        # this deadline. A container that has exited (or whose
+                        # state Docker cannot even tell us) without its output
+                        # reaching us is Docker's fault, never the student's:
+                        # Internal Error, and the task is retried.
+                        raise RunnerError(
+                            f"Sandbox {container.id[:12]}: no result from Docker within {wall_seconds:.0f} s "
+                            f"(container running: {running}); the Docker daemon is overloaded."
+                        )
                     # 3. The verdict (TLE / OLE) is already decided: problems
                     #    reading the final state must not turn it into IE.
-                    return self._outcome_after_kill(container.id, streams, decided_ms)
+                    # (TLE here: still running far past its backstop, e.g. the
+                    # program stopped the timer with SIGSTOP.)
+                    return self._outcome_after_kill(container.id, streams, decided_ms, facts)
 
-                container.wait(timeout=30)
-                container.reload()
-                state = container.attrs["State"]
-                time_ms = _docker_run_time_ms(state)
-                if time_ms is None:
-                    time_ms = int((time.monotonic() - started) * 1000)
-
-                return RunOutcome(
-                    stdout=bytes(streams.stdout),
-                    stderr=bytes(streams.stderr),
-                    exit_code=state.get("ExitCode"),
-                    time_ms=time_ms,
-                    timed_out=streams.timed_out,
-                    oom_killed=bool(state.get("OOMKilled")),
-                    output_exceeded=streams.output_exceeded,
-                )
+                # The stream ended: the container has exited.
+                # With a report, Docker's state is only extra information (it
+                # must not turn a finished run into IE on a slow daemon);
+                # without one, its exit code is needed.
+                state = self._final_state(container.id, required=report is None)
+                if report is None and timer_nonce:
+                    exit_code = state.get("ExitCode")
+                    if not state.get("OOMKilled") and (exit_code is None or exit_code < 128):
+                        # The program cannot cause this: if it kills the timer,
+                        # the exit code is 128 + signal. So the timer is missing
+                        # (images not rebuilt) or failed: a platform error.
+                        tail = bytes(streams.stderr_tail)[-300:].decode("utf-8", errors="replace")
+                        raise RunnerError(
+                            f"The CPU timer gave no report ({note}; exit code {exit_code}): {tail!r}. "
+                            "Rebuild the runner images with: "
+                            "docker compose --profile runners build runner-python runner-gcc"
+                        )
+                return _make_outcome(streams, state, report, facts)
         finally:
             # FIX: always close the attach connection FIRST (so Docker is not
             # blocked on it), then force-remove the container with the
@@ -396,13 +517,32 @@ class Sandbox:
             if container is not None:
                 _remove_container(self.control_client, container.id)
 
-    def _outcome_after_kill(self, container_id, streams, decided_ms):
+    def _final_state(self, container_id, required):
+        """
+        Docker's final state of an exited container. required=False: on any
+        problem log it and return {} (the timer's report is enough).
+        """
+        try:
+            if required:
+                self.client.api.wait(container_id, timeout=30)
+                return self.client.api.inspect_container(container_id)["State"]
+            self.control_client.api.wait(container_id, timeout=CONTROL_TIMEOUT_SECONDS)
+            return self.control_client.api.inspect_container(container_id)["State"]
+        except Exception as error:
+            if required:
+                raise
+            logger.warning("Could not read the state of sandbox container %s: %s", container_id[:12], error)
+            return {}
+
+    def _outcome_after_kill(self, container_id, streams, decided_ms, facts):
         """
         The outcome of a program we killed for time or output.
 
         FIX: the container may already be gone (force-removed as the fallback)
         or Docker may be slow. Then the exit code is unknown, but the verdict
         does not need it: timed_out / output_exceeded decide TLE / OLE.
+        The timer was killed too, so there is no CPU time: the wall time is
+        shown (cpu_measured=False), and it never turns an OLE into a TLE.
         """
         state = {}
         try:
@@ -423,10 +563,63 @@ class Sandbox:
             stderr=bytes(streams.stderr),
             exit_code=state.get("ExitCode") if state else None,
             time_ms=time_ms,
+            cpu_measured=False,
             timed_out=streams.timed_out,
             oom_killed=bool(state.get("OOMKilled")),
             output_exceeded=streams.output_exceeded,
+            stderr_tail=bytes(streams.stderr_tail),
+            **facts,
         )
+
+
+def _make_outcome(streams, state, report, facts):
+    """The outcome of a container that ended by itself (or whose report we have)."""
+    stderr = bytes(streams.stderr)
+    if report is not None:
+        # The trusted CPU time and exit code of the program. Do not show the
+        # report to the student: it is the last report.length bytes of stderr.
+        stderr = stderr[:max(0, streams.stderr_total - report.length)]
+        exit_code = report.exit_code
+        # Shown time: the CPU time, except after the wall-clock backstop,
+        # where the wall time is what decided the TLE.
+        time_ms = report.wall_ms if report.wall_timeout else report.cpu_ms
+    else:
+        # Compiling (no timer), or the timer was killed (by the program or
+        # the OOM killer): only Docker's wall time is known.
+        exit_code = state.get("ExitCode")
+        time_ms = _docker_run_time_ms(state)
+        if time_ms is None:
+            time_ms = facts["wall_ms"]
+    return RunOutcome(
+        stdout=bytes(streams.stdout),
+        stderr=stderr,
+        exit_code=exit_code,
+        time_ms=time_ms,
+        cpu_measured=report is not None,
+        timed_out=streams.timed_out,
+        oom_killed=bool(state.get("OOMKilled")),
+        output_exceeded=streams.output_exceeded,
+        wall_backstop=bool(report and report.wall_timeout),
+        timer_wall_ms=report.wall_ms if report else None,
+        cpu_ms=report.cpu_ms if report else None,
+        user_ms=report.user_ms if report else None,
+        sys_ms=report.sys_ms if report else None,
+        major_faults=report.major_faults if report else None,
+        involuntary_switches=report.involuntary_switches if report else None,
+        stderr_tail=bytes(streams.stderr_tail),
+        **facts,
+    )
+
+
+def _container_running(client, container_id):
+    """True / False, or None if Docker cannot tell us (client: the short-timeout one)."""
+    try:
+        return bool(client.api.inspect_container(container_id)["State"].get("Running"))
+    except docker.errors.NotFound:
+        return False
+    except Exception as error:
+        logger.warning("Could not inspect sandbox container %s: %s", container_id[:12], error)
+        return None
 
 
 # --- Helpers ---------------------------------------------------------------------
@@ -500,6 +693,12 @@ def _read_streams(connection, deadline, stdout_limit, stop_at_output_limit):
                 room = MAX_STDERR_BYTES - len(streams.stderr)
                 if room > 0:
                     streams.stderr += payload[:room]
+                # The timer's report is the very end of stderr, so keep the
+                # end too (bounded), even after the program printed a lot.
+                streams.stderr_total += len(payload)
+                streams.stderr_tail += payload
+                if len(streams.stderr_tail) > STDERR_TAIL_BYTES:
+                    del streams.stderr_tail[:-STDERR_TAIL_BYTES]
 
 
 def _close_attach(attach):
@@ -572,6 +771,77 @@ def _remove_container(client, container_id):
         logger.exception("Could not remove sandbox container %s", container_id[:12])
 
 
+def wall_backstop_ms(time_limit_ms):
+    """Wall-clock backstop: max(3 x time limit, time limit + 3 s), in ms."""
+    return int(max(WALL_BACKSTOP_FACTOR * time_limit_ms, time_limit_ms + WALL_BACKSTOP_EXTRA_MS))
+
+
+def wall_backstop_seconds(time_limit_ms):
+    return wall_backstop_ms(time_limit_ms) / 1000
+
+
+@dataclass(frozen=True)
+class TimerReport:
+    cpu_ms: int  # CPU time (user + system) of the program and all its processes.
+    wall_ms: int  # Wall time inside the sandbox, from program start to end.
+    exit_code: int  # 128 + N if killed by signal N.
+    wall_timeout: bool  # The timer killed it at the wall-clock backstop.
+    length: int  # Bytes of the report line at the end of stderr.
+    user_ms: int | None = None
+    sys_ms: int | None = None
+    major_faults: int | None = None
+    involuntary_switches: int | None = None
+
+
+# Written by runners/timer/codearena-timer.c as the LAST bytes of stderr:
+# "\nCODEARENA-TIMER <nonce> <cpu us> <wall us> <exit code> <wall_timeout>
+#  [<user us> <system us> <major faults> <involuntary switches>]\n"
+# All times in MICROseconds. The last four (diagnostics only) are optional.
+_TIMER_REPORT = re.compile(
+    rb"\nCODEARENA-TIMER ([0-9a-f]{32}) ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,3}) ([01])"
+    rb"(?: ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,15}))?\n\Z"
+)
+
+
+def _parse_timer_report(stderr_tail, nonce):
+    """
+    The timer's report at the very end of stderr, or None.
+
+    SECURITY: the program shares stderr with the timer and may print text that
+    looks like a report, so a report is only believed when
+    - it is at the very END of stderr: the timer kills and reaps every process
+      of the program before writing it, so nothing can be written after it;
+    - it carries this run's nonce, which the program never sees (it was read
+      from stdin by the timer before the program started, and the timer is
+      not dumpable, so its memory cannot be read).
+    """
+    return _find_timer_report(stderr_tail, nonce)[0]
+
+
+def _find_timer_report(stderr_tail, nonce):
+    """(TimerReport or None, a short note for the logs). See _parse_timer_report."""
+    tail = bytes(stderr_tail)
+    match = _TIMER_REPORT.search(tail)
+    if match is None:
+        if b"CODEARENA-TIMER" in tail:
+            return None, "a CODEARENA-TIMER line is in stderr, but not a valid one at the very end"
+        return None, "no CODEARENA-TIMER line at the end of stderr"
+    if not hmac.compare_digest(match.group(1), nonce.encode("ascii")):
+        return None, "report with a wrong nonce (not from the timer)"
+    has_extra = match.group(6) is not None
+    return TimerReport(
+        cpu_ms=int(match.group(2)) // 1000,  # Field 2: CPU time in us.
+        wall_ms=int(match.group(3)) // 1000,  # Field 3: wall time in us.
+        exit_code=int(match.group(4)),
+        wall_timeout=match.group(5) == b"1",
+        length=len(match.group(0)),
+        user_ms=int(match.group(6)) // 1000 if has_extra else None,
+        sys_ms=int(match.group(7)) // 1000 if has_extra else None,
+        major_faults=int(match.group(8)) if has_extra else None,
+        involuntary_switches=int(match.group(9)) if has_extra else None,
+    ), "found"
+
+
 def _parse_docker_time(value):
     """Docker times look like 2026-12-17T10:00:00.123456789Z (nanoseconds)."""
     if not value or value.startswith("0001-"):
@@ -587,7 +857,10 @@ def _parse_docker_time(value):
 
 
 def _docker_run_time_ms(state):
-    """How long the process ran, from Docker's start and finish times (None if unknown)."""
+    """
+    How long the container ran, from Docker's start and finish times (None if
+    unknown). Wall time including start-up: only shown when no CPU time is known.
+    """
     started = _parse_docker_time(state.get("StartedAt"))
     finished = _parse_docker_time(state.get("FinishedAt"))
     if started is None or finished is None or finished < started:
