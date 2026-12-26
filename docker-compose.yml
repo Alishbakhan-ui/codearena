@@ -77,14 +77,20 @@ services:
   # These two services exist only so Compose can build the runner images.
   # The "runners" profile keeps them out of a normal "docker compose up".
   # Build them once with:  docker compose --profile runners build runner-python runner-gcc
+  # Both use the runners/ folder as build context, so they can compile the
+  # shared CPU timer in runners/timer/ into the image.
   runner-python:
     profiles: ["runners"]
-    build: runners/python
+    build:
+      context: runners
+      dockerfile: python/Dockerfile
     image: codearena-runner-python:latest
 
   runner-gcc:
     profiles: ["runners"]
-    build: runners/gcc
+    build:
+      context: runners
+      dockerfile: gcc/Dockerfile
     image: codearena-runner-gcc:latest
 
   mailpit:
