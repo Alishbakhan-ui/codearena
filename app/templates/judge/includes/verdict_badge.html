@@ -5,6 +5,7 @@
 
   AC solid green · WA, RE solid red · CE solid dark red · TLE, MLE, OLE outlined amber
   IE solid grey · queued/running outlined blue. Colours: static/css/codearena.css.
+  Optional `student_view`: True on student pages, where IE reads "System error" (never the student's fault).
 {% endcomment %}{% if verdict == "AC" %}<span class="ca-verdict ca-v-ac" title="Accepted">AC</span>
 {% elif verdict == "WA" %}<span class="ca-verdict ca-v-wa" title="Wrong Answer">WA</span>
 {% elif verdict == "RE" %}<span class="ca-verdict ca-v-re" title="Runtime Error">RE</span>
@@ -12,9 +13,8 @@
 {% elif verdict == "TLE" %}<span class="ca-verdict ca-v-limit" title="Time Limit Exceeded">TLE</span>
 {% elif verdict == "MLE" %}<span class="ca-verdict ca-v-limit" title="Memory Limit Exceeded">MLE</span>
 {% elif verdict == "OLE" %}<span class="ca-verdict ca-v-limit" title="Output Limit Exceeded">OLE</span>
-{% elif verdict == "IE" %}<span class="ca-verdict ca-v-ie" title="Internal Error (not the student's fault)">IE</span>
+{% elif verdict == "IE" or verdict_status == "internal_error" and not verdict %}{% if student_view %}<span class="ca-verdict ca-v-ie" title="System error, not your fault, please submit again">System error</span>{% else %}<span class="ca-verdict ca-v-ie" title="Internal Error (not the student's fault)">IE</span>{% endif %}
 {% elif verdict %}<span class="ca-verdict ca-v-other">{{ verdict }}</span>
 {% elif verdict_status == "queued" %}<span class="ca-verdict ca-v-pending" title="Waiting for the judge"><span class="spinner-border" aria-hidden="true"></span>Queued</span>
 {% elif verdict_status == "running" %}<span class="ca-verdict ca-v-pending" title="The judge is running this code"><span class="spinner-border" aria-hidden="true"></span>Running</span>
-{% elif verdict_status == "internal_error" %}<span class="ca-verdict ca-v-ie" title="Internal Error (not the student's fault)">IE</span>
 {% else %}<span class="text-muted">–</span>{% endif %}

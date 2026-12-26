@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "dashboard",
     "problems",
     "judge",
+    "attempts",  # The student side: joining tests, attempts, autosave.
 ]
 
 MIDDLEWARE = [

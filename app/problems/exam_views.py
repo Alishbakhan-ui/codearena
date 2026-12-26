@@ -75,6 +75,24 @@ def exam_detail(request, pk):
 
 @teacher_or_admin
 @require_POST
+def exam_publish(request, pk):
+    """Publish (students can join with the access code) or unpublish the test."""
+    exam = get_own_exam(request, pk)
+    if request.POST.get("action") == "unpublish":
+        exam.is_published = False
+        exam.save(update_fields=["is_published"])
+        messages.success(request, "Test unpublished. Students can no longer join, start or work on it.")
+    elif not exam.exam_problems.exists():
+        messages.error(request, "Add at least one problem before publishing this test.")
+    else:
+        exam.is_published = True
+        exam.save(update_fields=["is_published"])
+        messages.success(request, f"Test published. Students can join it with the access code {exam.access_code}.")
+    return redirect("exam_detail", pk=exam.pk)
+
+
+@teacher_or_admin
+@require_POST
 def exam_regenerate_code(request, pk):
     exam = get_own_exam(request, pk)
     exam.regenerate_access_code()

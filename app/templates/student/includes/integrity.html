@@ -1,0 +1,17 @@
+{% comment %}
+  Exam integrity, only while an attempt is running (static/js/student.js):
+  each time the page is hidden or the window loses focus (at most once per
+  second) the server is told, and on return a warning bar shows the count.
+  The server counts, stores a TabSwitchEvent and flags the attempt after 3.
+{% endcomment %}<div data-ca-integrity data-url="{% url 'student_test_tab_switch' attempt.exam_id %}"
+     data-count="{{ attempt.tab_switch_count }}">
+  {% csrf_token %}
+  <div class="alert alert-warning ca-switch-bar" role="alert" hidden data-ca-switch-bar>
+    <i class="ca-alert-icon bi bi-exclamation-triangle" aria-hidden="true"></i>
+    <div class="ca-alert-text">
+      You left the test window. Tab switches recorded: <strong class="ca-num" data-ca-switch-count>{{ attempt.tab_switch_count }}</strong>.
+      <span class="d-block small text-muted">Your teacher can see this. Stay on this page until you finish the test.</span>
+    </div>
+    <button type="button" class="btn-close" aria-label="Close" data-ca-switch-close></button>
+  </div>
+</div>

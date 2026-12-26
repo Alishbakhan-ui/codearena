@@ -1245,3 +1245,128 @@ textarea.font-monospace::placeholder { color: #9A9DA4; }
 .ca-nowrap { white-space: nowrap; }
 .ca-min-0 { min-width: 0; }
 .ca-gap-sm { gap: 0.5rem; }
+
+/* ==========================================================================
+   19. Student pages: countdown, test integrity, solve page, results panel
+   ========================================================================== */
+
+/* Live countdown pill (student/includes/countdown.html). */
+.ca-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.8rem;
+  border: var(--ca-outline-w) solid var(--ca-outline);
+  border-radius: var(--ca-radius);
+  background-color: var(--ca-surface);
+  color: var(--ca-text);
+  font-family: var(--ca-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.ca-countdown i { color: var(--ca-accent); }
+.ca-countdown.is-warning { border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
+.ca-countdown.is-warning i { color: var(--ca-amber-fg); }
+.ca-countdown.is-ended { border-color: var(--ca-red-fg); color: var(--ca-red-fg); }
+.ca-countdown.is-ended i { color: var(--ca-red-fg); }
+/* Inside the dark highlight card the dark tokens apply already; use the page background for contrast. */
+.ca-countdown.is-dark { background-color: var(--ca-bg); }
+
+/* "You left the test window" bar: floats under the top bar until closed. */
+.ca-switch-bar {
+  position: fixed;
+  top: calc(var(--ca-topbar-h) + 0.75rem);
+  left: 50%;
+  z-index: 1030;
+  width: min(40rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+}
+
+/* Rules lists (join page, before starting). */
+.ca-rules > li { justify-content: flex-start; font-size: 0.9rem; }
+.ca-rules > li i { color: var(--ca-accent); margin-right: 0.6rem; }
+
+/* Access code input on the join page. */
+.ca-code-field {
+  font-family: var(--ca-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Problem number switcher on the solve page. */
+.ca-problem-switch { display: inline-flex; flex-wrap: wrap; gap: 0.35rem; margin-left: 0.25rem; }
+.ca-problem-switch .ca-pill {
+  min-width: 2rem;
+  justify-content: center;
+  padding: 0.15rem 0.55rem;
+  font-family: var(--ca-mono);
+  font-size: 0.8125rem;
+}
+
+/* Limits under the statement. */
+.ca-facts-top { border-top: 1px solid var(--ca-line); }
+.ca-facts-top > div { border-bottom: 0; }
+
+/* Public examples. */
+.ca-examples > li { display: block; }
+.ca-example-title { font-weight: 600; margin-bottom: 0.5rem; }
+.ca-example-label { font-size: 0.75rem; font-weight: 600; color: var(--ca-muted); margin-bottom: 0.25rem; }
+
+/* Editor. */
+.ca-editor-head { flex-wrap: wrap; }
+.ca-language-select { width: auto; min-width: 8.5rem; }
+.ca-editor { min-height: 22rem; resize: vertical; }
+.ca-editor[readonly] { opacity: 0.85; cursor: default; }
+
+.ca-save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ca-muted);
+}
+.ca-save-status::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background-color: currentColor; }
+.ca-save-status.is-ok { color: var(--ca-green-fg); }
+.ca-save-status.is-pending { color: var(--ca-blue-fg); }
+.ca-save-status.is-error { color: var(--ca-red-fg); }
+
+.ca-paste-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  padding: 0.3rem 0.65rem;
+  border: 1.5px solid var(--ca-amber-fg);
+  border-radius: var(--ca-radius-sm);
+  color: var(--ca-amber-fg);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.ca-paste-note[hidden] { display: none; }
+
+/* Results panel (filled by static/js/student.js). */
+.ca-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem 0.5rem;
+}
+.ca-result-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+  padding: 0.5rem 1.25rem 1rem;
+}
+.ca-result-stat-value { font-weight: 600; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.ca-code-sm { max-height: 14rem; font-size: 0.75rem; }
+.ca-test-list { border-top: 1px solid var(--ca-line); }
+.ca-test-list > li { display: block; }
+.ca-test-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

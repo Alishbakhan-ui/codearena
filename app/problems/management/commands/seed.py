@@ -162,6 +162,7 @@ class Command(BaseCommand):
                 "opens_at": now - timedelta(days=1),
                 "closes_at": now + timedelta(days=365),
                 "duration_minutes": 90,
+                "is_published": True,  # So seeded students can join it right away.
                 "created_by": creator,
             },
         )

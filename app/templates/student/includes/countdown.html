@@ -1,0 +1,12 @@
+{% comment %}
+  A live countdown to `until` (a datetime), driven by static/js/student.js.
+  The server's clock (`server_now`) is passed too, so a wrong clock on the
+  student's computer does not change the time shown.
+  Optional: reload=True (reload the page when it reaches zero),
+  ended_text (shown at zero, default "Time is up"), dark=True (inside a highlight card).
+  The server enforces the deadline on its own; this is only the display.
+{% endcomment %}<span class="ca-countdown{% if dark %} is-dark{% endif %}" role="timer" aria-live="off"
+      data-ca-countdown data-until="{{ until|date:'U' }}" data-server-now="{{ server_now|date:'U' }}"
+      data-ended-text="{{ ended_text|default:'Time is up' }}"{% if reload %} data-ca-reload-on-end{% endif %}>
+  <i class="bi bi-stopwatch" aria-hidden="true"></i><span data-ca-countdown-text>until {{ until|date:"H:i" }}</span>
+</span>

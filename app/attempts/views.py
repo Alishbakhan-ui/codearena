@@ -1,0 +1,314 @@
+"""
+Student pages: join a test, my tests, the test page, the solve page, and the
+small JSON endpoints used by the solve page (Run/Submit, results, autosave,
+tab switches).
+
+Every view is for students only (role_required) and only ever loads the
+student's OWN attempt or submission; anything else is a 404. Every rule
+(time left, allowed language, submission limit) is checked on the server in
+services.py, not only hidden in the browser.
+
+SECURITY: hidden test cases are never sent to a student. Submission results
+go through results.py, which strips everything but number, verdict and time
+from hidden rows.
+"""
+from django.contrib import messages
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
+
+from accounts.models import User
+from accounts.permissions import role_required
+from judge.models import Submission
+from judge.services import SubmissionRefused
+from problems.constants import LANGUAGES
+from problems.models import ExamProblem
+
+from .forms import DraftForm, JoinForm, StudentCodeForm
+from .models import ExamAttempt
+from .results import is_internal_error, student_result_rows, submission_status_data
+from .services import (
+    AttemptClosed,
+    JoinRefused,
+    attempt_marks,
+    best_submissions,
+    finish_attempt,
+    join_exam,
+    record_tab_switch,
+    save_draft,
+    start_attempt,
+    submissions_used,
+    submit_code,
+)
+
+student_only = role_required(User.Role.STUDENT)
+
+
+def _get_attempt(request, exam_pk):
+    """The student's own attempt at this test, or 404."""
+    return get_object_or_404(ExamAttempt.objects.select_related("exam"), student=request.user, exam_id=exam_pk)
+
+
+def _get_entry(attempt, problem_pk):
+    """The problem, only if it is part of the attempt's test (else 404)."""
+    return get_object_or_404(ExamProblem.objects.select_related("problem"), exam=attempt.exam, problem_id=problem_pk)
+
+
+def _json_error(message, status, **extra):
+    return JsonResponse({"error": message, **extra}, status=status)
+
+
+def _first_error(form):
+    for errors in form.errors.values():
+        if errors:
+            return errors[0]
+    return "Invalid request."
+
+
+def _timer_context(attempt):
+    now = timezone.now()
+    return {
+        "state": attempt.state(now),
+        "deadline": attempt.deadline,
+        "server_now": now,
+    }
+
+
+# --- Join a test -------------------------------------------------------------
+
+@student_only
+def join(request):
+    form = JoinForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            attempt, created = join_exam(
+                request.user, form.cleaned_data["access_code"], form.cleaned_data["password"]
+            )
+        except JoinRefused as error:
+            form.add_error(None, str(error))
+        else:
+            exam = attempt.exam
+            state = attempt.state()
+            if not created:
+                messages.info(request, f'You already joined "{exam.title}".')
+            elif state == "upcoming":
+                opens = timezone.localtime(exam.opens_at).strftime("%d %b %Y, %H:%M")
+                messages.success(
+                    request,
+                    f'You joined "{exam.title}". It has not started yet: it opens on {opens}. '
+                    "It is listed under Upcoming tests on your dashboard.",
+                )
+            else:
+                messages.success(request, f'You joined "{exam.title}". Press Start test when you are ready.')
+            return redirect("student_test", exam_pk=exam.pk)
+    return render(request, "student/join.html", {"form": form})
+
+
+# --- My tests ----------------------------------------------------------------
+
+STATE_ORDER = {"running": 0, "ready": 1, "upcoming": 2, "finished": 3, "missed": 4}
+
+
+@student_only
+def my_tests(request):
+    now = timezone.now()
+    attempts = list(ExamAttempt.objects.filter(student=request.user).select_related("exam"))
+    for attempt in attempts:
+        attempt.current_state = attempt.state(now)
+        if attempt.current_state == "finished" and attempt.exam.results_released:
+            attempt.marks, attempt.out_of = attempt_marks(attempt)
+    attempts.sort(key=lambda a: (STATE_ORDER[a.current_state], a.exam.opens_at))
+    return render(request, "student/my_tests.html", {"attempts": attempts})
+
+
+# --- Test page ---------------------------------------------------------------
+
+@student_only
+def test_page(request, exam_pk):
+    attempt = _get_attempt(request, exam_pk)
+    exam = attempt.exam
+    context = {"attempt": attempt, "exam": exam, **_timer_context(attempt)}
+
+    if attempt.started_at is not None:
+        best = best_submissions(attempt)
+        in_progress = set(
+            Submission.objects.filter(
+                user=request.user, exam=exam, status__in=[Submission.Status.QUEUED, Submission.Status.RUNNING]
+            ).values_list("problem_id", flat=True)
+        )
+        rows = []
+        for entry in exam.exam_problems.select_related("problem"):
+            rows.append({
+                "entry": entry,
+                "problem": entry.problem,
+                "best": best.get(entry.problem_id),
+                "judging": entry.problem_id in in_progress,
+                "used": submissions_used(attempt, entry.problem),
+            })
+        context["rows"] = rows
+        if context["state"] == "finished" and exam.results_released:
+            context["marks"], context["out_of"] = attempt_marks(attempt)
+    else:
+        context["problem_count"] = exam.exam_problems.count()
+    return render(request, "student/test.html", context)
+
+
+@student_only
+@require_POST
+def start(request, exam_pk):
+    attempt = _get_attempt(request, exam_pk)
+    try:
+        start_attempt(attempt)
+    except JoinRefused as error:
+        messages.error(request, str(error))
+    return redirect("student_test", exam_pk=exam_pk)
+
+
+@student_only
+@require_POST
+def finish(request, exam_pk):
+    attempt = finish_attempt(_get_attempt(request, exam_pk))
+    if attempt.submitted_at is not None:
+        messages.success(request, "You finished the test. Your submissions are saved.")
+    return redirect("student_test", exam_pk=exam_pk)
+
+
+@student_only
+@require_POST
+def tab_switch(request, exam_pk):
+    attempt = _get_attempt(request, exam_pk)
+    if not attempt.is_running():
+        return _json_error("This test is not running.", 409)
+    attempt = record_tab_switch(attempt, request.POST.get("kind", ""))
+    return JsonResponse({"count": attempt.tab_switch_count, "flagged": attempt.flagged_for_review})
+
+
+# --- Solve page --------------------------------------------------------------
+
+def _editor_data(attempt, problem):
+    """Per allowed language: starter code and the latest draft (JSON for the editor script)."""
+    names = dict(LANGUAGES)
+    starters = {starter.language: starter.code for starter in problem.starter_codes.all()}
+    drafts = {draft.language: draft for draft in attempt.code_drafts.filter(problem=problem)}
+    languages = []
+    for code in attempt.exam.allowed_languages:
+        if code not in names:
+            continue
+        draft = drafts.get(code)
+        languages.append({
+            "code": code,
+            "name": names[code],
+            "starter": starters.get(code, ""),
+            "draft": draft.code if draft else None,
+            "draft_saved_ms": int(draft.updated_at.timestamp() * 1000) if draft else None,
+        })
+    # Open the language the student used last, else the first allowed one.
+    latest = max(drafts.values(), key=lambda d: d.updated_at, default=None)
+    codes = [language["code"] for language in languages]
+    initial = latest.language if latest and latest.language in codes else (
+        codes[0] if codes else ""
+    )
+    return {"languages": languages, "initial": initial}
+
+
+@student_only
+@never_cache
+def solve(request, exam_pk, problem_pk):
+    attempt = _get_attempt(request, exam_pk)
+    if attempt.started_at is None:
+        messages.info(request, "Start the test first.")
+        return redirect("student_test", exam_pk=exam_pk)
+    entry = _get_entry(attempt, problem_pk)
+    problem = entry.problem
+    exam = attempt.exam
+
+    latest = Submission.objects.filter(user=request.user, exam=exam, problem=problem).first()
+    context = {
+        "attempt": attempt,
+        "exam": exam,
+        "entry": entry,
+        "problem": problem,
+        # SECURITY: public test cases only.
+        "public_cases": problem.test_cases.filter(is_hidden=False),
+        "editor": _editor_data(attempt, problem),
+        "can_work": attempt.can_work(),
+        "used": submissions_used(attempt, problem),
+        "latest_submission": latest,
+        "entries": exam.exam_problems.select_related("problem"),
+        **_timer_context(attempt),
+    }
+    return render(request, "student/solve.html", context)
+
+
+@student_only
+@require_POST
+def submit(request, exam_pk, problem_pk):
+    """Run or Submit (JSON). The result is fetched later from submission_status."""
+    attempt = _get_attempt(request, exam_pk)
+    problem = _get_entry(attempt, problem_pk).problem
+    form = StudentCodeForm(request.POST, languages=attempt.exam.allowed_languages)
+    if not form.is_valid():
+        return _json_error(_first_error(form), 400)
+    try:
+        submission = submit_code(
+            attempt, problem, form.cleaned_data["language"], form.cleaned_data["code"],
+            form.cleaned_data["kind"], form.cleaned_data["custom_input"],
+        )
+    except AttemptClosed as error:
+        return _json_error(str(error), 403, time_up=True)
+    except SubmissionRefused as error:
+        return _json_error(str(error), 409)
+    return JsonResponse({
+        "id": submission.pk,
+        "status_url": reverse("student_submission_status", args=[submission.pk]),
+        "used": submissions_used(attempt, problem),
+        "max": attempt.exam.max_submissions_per_problem,
+    }, status=201)
+
+
+@student_only
+@require_POST
+def draft_save(request, exam_pk, problem_pk):
+    """Autosave (JSON)."""
+    attempt = _get_attempt(request, exam_pk)
+    problem = _get_entry(attempt, problem_pk).problem
+    form = DraftForm(request.POST, languages=attempt.exam.allowed_languages)
+    if not form.is_valid():
+        return _json_error(_first_error(form), 400)
+    try:
+        draft = save_draft(attempt, problem, form.cleaned_data["language"], form.cleaned_data["code"])
+    except AttemptClosed as error:
+        return _json_error(str(error), 403, time_up=True)
+    except SubmissionRefused as error:
+        return _json_error(str(error), 400)
+    return JsonResponse({"saved": True, "saved_ms": int(draft.updated_at.timestamp() * 1000)})
+
+
+# --- The student's own submissions ---------------------------------------------
+
+def _own_submission(request, pk):
+    """Only the student's own submissions; any other id is a 404 (no hint that it exists)."""
+    return get_object_or_404(
+        Submission.objects.select_related("problem", "exam"), pk=pk, user=request.user
+    )
+
+
+@student_only
+@require_GET
+@never_cache
+def submission_status(request, pk):
+    return JsonResponse(submission_status_data(_own_submission(request, pk)))
+
+
+@student_only
+def submission_page(request, pk):
+    submission = _own_submission(request, pk)
+    context = {
+        "submission": submission,
+        "rows": student_result_rows(submission),
+        "internal_error": is_internal_error(submission),
+    }
+    return render(request, "student/submission.html", context)

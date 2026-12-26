@@ -229,6 +229,8 @@ class Exam(models.Model):
         blank=True,
         limit_choices_to={"role": "student"},
     )
+    # Students can join (with the access code) only a published test.
+    is_published = models.BooleanField(default=False)
     results_released = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

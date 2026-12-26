@@ -32,7 +32,7 @@
                   <a class="ca-row-anchor" href="{% url 'exam_detail' exam.pk %}">{{ exam.title }}</a>
                   {% if exam.results_released %}<div class="small text-muted">Results released</div>{% endif %}
                 </td>
-                <td>{% include "problems/includes/exam_status_badge.html" %}</td>
+                <td class="ca-nowrap">{% include "problems/includes/exam_published_badge.html" %} {% include "problems/includes/exam_status_badge.html" %}</td>
                 <td class="ca-num small ca-nowrap">{{ exam.opens_at|date:"Y-m-d H:i" }}</td>
                 <td class="ca-num small ca-nowrap">{{ exam.closes_at|date:"Y-m-d H:i" }}</td>
                 <td class="text-center ca-num">{{ exam.problem_count }}</td>

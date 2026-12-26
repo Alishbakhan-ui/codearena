@@ -9,6 +9,8 @@ from django.views.decorators.http import require_POST
 from accounts.emails import send_welcome_email
 from accounts.models import User
 from accounts.permissions import role_required
+from attempts.models import ExamAttempt
+from attempts.services import attempt_marks
 from judge.constants import Verdict
 from judge.models import Submission
 from notifications.models import EmailLog
@@ -114,12 +116,38 @@ def teacher_home(request):
     return render(request, "dashboard/teacher_home.html", context)
 
 
-# --- Student dashboard (placeholder until the student pages exist) -------------
-
+# --- Student dashboard ----------------------------------------------------------
 
 @role_required(User.Role.STUDENT)
 def student_home(request):
-    return render(request, "dashboard/student_home.html")
+    now = timezone.now()
+    attempts = list(ExamAttempt.objects.filter(student=request.user).select_related("exam"))
+    for attempt in attempts:
+        attempt.current_state = attempt.state(now)
+
+    # Joined, but not started yet (the test opens later, or it is open and waiting for "Start test").
+    upcoming = sorted(
+        (a for a in attempts if a.current_state in ("upcoming", "ready") and a.exam.is_published),
+        key=lambda a: a.exam.opens_at,
+    )
+    running = sorted((a for a in attempts if a.current_state == "running"), key=lambda a: a.deadline)
+    finished = sorted(
+        (a for a in attempts if a.current_state == "finished"),
+        key=lambda a: a.submitted_at or a.deadline,
+        reverse=True,
+    )[:5]
+    for attempt in finished:
+        if attempt.exam.results_released:
+            attempt.marks, attempt.out_of = attempt_marks(attempt)
+
+    context = {
+        "upcoming": upcoming,
+        "active": running[0] if running else None,
+        "more_running": running[1:],
+        "finished": finished,
+        "server_now": now,
+    }
+    return render(request, "dashboard/student_home.html", context)
 
 
 # --- Admin panel (/manage/) --------------------------------------------------
