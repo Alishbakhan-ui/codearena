@@ -143,7 +143,7 @@ def render_problem_detail(request, problem, upload_form=None, starter_form=None,
         # While a check runs, its report holds a run_id (see services.run_reference_check).
         "reference_check_running": "run_id" in problem.reference_check_report,
         "try_form": try_form or TryCodeForm(initial=_try_code_initial(problem, reference)),
-        "recent_tries": Submission.objects.filter(problem=problem, user=request.user)[:5],
+        "recent_tries": Submission.objects.filter(problem=problem, user=request.user).prefetch_related("results")[:5],
     }
     return render(request, "problems/problem_detail.html", context)
 

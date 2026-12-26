@@ -13,16 +13,16 @@
     </div>
   </div>
 
-  <div class="card ca-table-card">
+  <section class="ca-section">
     {% if attempts %}
-      <div class="table-responsive">
+      <div class="table-responsive ca-table-wrap">
         <table class="table ca-table align-middle">
           <thead>
             <tr><th>Test</th><th>Status</th><th>Opens</th><th>Closes</th><th>Result</th><th class="text-end">Action</th></tr>
           </thead>
           <tbody>
             {% for attempt in attempts %}
-              <tr>
+              <tr class="ca-row-link">
                 <td>
                   <a class="ca-row-anchor" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
                   <div class="small text-muted">{{ attempt.exam.duration_minutes }} minutes</div>
@@ -52,7 +52,8 @@
         </table>
       </div>
     {% else %}
-      {% include "includes/empty_state.html" with icon="clipboard" text="You have not joined a test yet. Use Join a test with the access code from your teacher." %}
+      {% url 'student_join' as join_url %}
+      {% include "includes/empty_state.html" with icon="clipboard" text="No tests yet." action_url=join_url action_label="Join a test" action_icon="box-arrow-in-right" %}
     {% endif %}
-  </div>
+  </section>
 {% endblock %}

@@ -4,9 +4,9 @@
 
 {% block content %}
   <div class="ca-page-head">
-    <div>
-      <h1 class="ca-page-title">Admin panel</h1>
-      <p class="ca-page-sub">Users, the judge queue and recent emails.</p>
+    <div class="ca-min-0">
+      <h1 class="ca-greeting">Welcome back, {{ user.display_name }}</h1>
+      <p class="ca-today">{% now "l j F Y" %} · Users, the judge queue and recent emails.</p>
     </div>
     <div class="ca-page-actions">
       <a class="btn btn-outline-secondary" href="{% url 'user_list' %}"><i class="bi bi-people" aria-hidden="true"></i>Manage users</a>
@@ -14,67 +14,50 @@
     </div>
   </div>
 
-  {# ---------- Stat cards ---------- #}
-  <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
-    <div class="col">
-      <div class="card ca-stat h-100"><div class="card-body">
-        <div class="ca-stat-top"><span class="ca-stat-label">Students</span><span class="ca-stat-icon"><i class="bi bi-mortarboard" aria-hidden="true"></i></span></div>
-        <div class="ca-stat-value">{{ user_counts.students }}</div>
-        <div class="ca-stat-sub"><a href="{% url 'user_list' %}?role=student">View students</a></div>
-      </div></div>
+  {# ---------- Stats strip ---------- #}
+  <div class="ca-stats">
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ user_counts.students }}</div>
+      <div class="ca-stat-label"><a href="{% url 'user_list' %}?role=student">Students</a></div>
     </div>
-    <div class="col">
-      <div class="card ca-stat h-100"><div class="card-body">
-        <div class="ca-stat-top"><span class="ca-stat-label">Teachers</span><span class="ca-stat-icon"><i class="bi bi-person-workspace" aria-hidden="true"></i></span></div>
-        <div class="ca-stat-value">{{ user_counts.teachers }}</div>
-        <div class="ca-stat-sub"><a href="{% url 'user_list' %}?role=teacher">View teachers</a></div>
-      </div></div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ user_counts.teachers }}</div>
+      <div class="ca-stat-label"><a href="{% url 'user_list' %}?role=teacher">Teachers</a></div>
     </div>
-    <div class="col">
-      <div class="card ca-stat h-100"><div class="card-body">
-        <div class="ca-stat-top"><span class="ca-stat-label">Admins</span><span class="ca-stat-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span></div>
-        <div class="ca-stat-value">{{ user_counts.admins }}</div>
-        <div class="ca-stat-sub"><a href="{% url 'user_list' %}?role=admin">View admins</a></div>
-      </div></div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ user_counts.admins }}</div>
+      <div class="ca-stat-label"><a href="{% url 'user_list' %}?role=admin">Admins</a></div>
     </div>
-    <div class="col">
-      <div class="card ca-stat h-100"><div class="card-body">
-        <div class="ca-stat-top"><span class="ca-stat-label">Judge worker</span><span class="ca-stat-icon"><i class="bi bi-cpu" aria-hidden="true"></i></span></div>
-        {% if queue.worker == "online" %}
-          <div class="ca-stat-value ca-stat-text ca-status-online"><span class="ca-dot"></span> Online</div>
-          <div class="ca-stat-sub">
-            {% if queue.active == "unavailable" %}Active tasks unknown{% else %}<span class="ca-num">{{ queue.active }}</span> running now{% endif %}
-          </div>
-        {% else %}
-          <div class="ca-stat-value ca-stat-text ca-status-offline"><span class="ca-dot"></span> Offline</div>
-          <div class="ca-stat-sub">Check <code>docker compose logs worker</code></div>
-        {% endif %}
-      </div></div>
+    <div class="ca-stat">
+      {% if queue.worker == "online" %}
+        <div class="ca-stat-num is-text ca-status-online"><span class="ca-dot" aria-hidden="true"></span>Online</div>
+        <div class="ca-stat-label">
+          Judge worker{% if queue.active == "unavailable" %}, active tasks unknown{% else %}, <span class="ca-num">{{ queue.active }}</span> running now{% endif %}
+        </div>
+      {% else %}
+        <div class="ca-stat-num is-text ca-status-offline"><span class="ca-dot" aria-hidden="true"></span>Offline</div>
+        <div class="ca-stat-label">Judge worker. Check <code>docker compose logs worker</code></div>
+      {% endif %}
     </div>
-    <div class="col">
-      <div class="card ca-stat h-100"><div class="card-body">
-        <div class="ca-stat-top"><span class="ca-stat-label">Jobs waiting</span><span class="ca-stat-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span></div>
-        {% if queue.reserved == "unavailable" %}
-          <div class="ca-stat-value">–</div>
-          <div class="ca-stat-sub">Queue unavailable</div>
-        {% else %}
-          <div class="ca-stat-value">{{ queue.reserved }}</div>
-          <div class="ca-stat-sub">reserved by the worker</div>
-        {% endif %}
-      </div></div>
+    <div class="ca-stat">
+      {% if queue.reserved == "unavailable" %}
+        <div class="ca-stat-num">–</div>
+        <div class="ca-stat-label">Jobs waiting: queue unavailable</div>
+      {% else %}
+        <div class="ca-stat-num">{{ queue.reserved }}</div>
+        <div class="ca-stat-label">Jobs waiting</div>
+      {% endif %}
     </div>
   </div>
 
   {# ---------- Recent emails ---------- #}
-  <div class="card ca-table-card">
-    <div class="ca-card-head">
-      <div>
-        <h2>Recent emails</h2>
-        <div class="ca-card-sub">The last 10 emails sent by CodeArena</div>
-      </div>
+  <section class="ca-section">
+    <div class="ca-section-head">
+      <h2>Recent emails</h2>
+      <span class="ca-section-sub">The last 10 emails sent by CodeArena</span>
     </div>
     {% if email_logs %}
-      <div class="table-responsive">
+      <div class="table-responsive ca-table-wrap">
         <table class="table ca-table align-middle">
           <thead>
             <tr><th>To</th><th>Type</th><th>Subject</th><th>Status</th><th>Time</th></tr>
@@ -104,5 +87,5 @@
     {% else %}
       {% include "includes/empty_state.html" with icon="envelope" text="No emails yet." %}
     {% endif %}
-  </div>
+  </section>
 {% endblock %}

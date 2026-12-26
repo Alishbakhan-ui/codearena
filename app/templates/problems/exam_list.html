@@ -13,9 +13,9 @@
     </div>
   </div>
 
-  <div class="card ca-table-card">
+  <section class="ca-section">
     {% if exams %}
-      <div class="table-responsive">
+      <div class="table-responsive ca-table-wrap">
         <table class="table ca-table align-middle">
           <thead>
             <tr>
@@ -27,7 +27,7 @@
           </thead>
           <tbody>
             {% for exam in exams %}
-              <tr>
+              <tr class="ca-row-link">
                 <td>
                   <a class="ca-row-anchor" href="{% url 'exam_detail' exam.pk %}">{{ exam.title }}</a>
                   {% if exam.results_released %}<div class="small text-muted">Results released</div>{% endif %}
@@ -39,8 +39,7 @@
                 <td class="text-center ca-num">{{ exam.student_count }}</td>
                 {% if user.role == "admin" %}<td>{% include "includes/person.html" with person=exam.created_by sub=None %}</td>{% endif %}
                 <td class="text-end ca-nowrap">
-                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'exam_detail' exam.pk %}">View</a>
-                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'exam_edit' exam.pk %}">Edit</a>
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'exam_edit' exam.pk %}">Edit<span class="visually-hidden"> {{ exam.title }}</span></a>
                 </td>
               </tr>
             {% endfor %}
@@ -48,7 +47,8 @@
         </table>
       </div>
     {% else %}
-      {% include "includes/empty_state.html" with icon="clipboard-plus" text="No tests yet. Create one with New test." %}
+      {% url 'exam_create' as new_test_url %}
+      {% include "includes/empty_state.html" with icon="clipboard-plus" text="No tests yet." action_url=new_test_url action_label="New test" action_icon="plus-lg" %}
     {% endif %}
-  </div>
+  </section>
 {% endblock %}

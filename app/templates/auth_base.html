@@ -14,9 +14,7 @@
     <main class="ca-auth-main" id="main">
       <div class="ca-auth-box {% block auth_width %}{% endblock %}">
         <div class="ca-auth-logo">
-          <a class="ca-logo" href="{% url 'home' %}">
-            <span class="ca-logo-mark" aria-hidden="true"><i class="bi bi-code-slash"></i></span>CodeArena
-          </a>
+          {% include "includes/logo.html" with logo_id="" %}
         </div>
         {% include "includes/messages.html" %}
         <div class="card ca-auth-card">

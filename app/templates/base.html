@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}CodeArena{% endblock %} · CodeArena</title>
+  <meta name="description" content="{% block meta_description %}CodeArena is the online code judge for your class: solve programming problems and take timed tests in Python, C and C++.{% endblock %}">
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/logo.svg' %}">
   {# Set the colour mode before anything renders, so the page never flashes the wrong theme. #}
   <script>
     (function () {
@@ -36,9 +38,7 @@
       <aside class="ca-sidebar">
         <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="caSidebar" aria-labelledby="caSidebarLabel">
           <div class="ca-sidebar-brand">
-            <a class="ca-logo" href="{% url 'home' %}" id="caSidebarLabel">
-              <span class="ca-logo-mark" aria-hidden="true"><i class="bi bi-code-slash"></i></span>CodeArena
-            </a>
+            {% include "includes/logo.html" with logo_id="caSidebarLabel" %}
             <button type="button" class="btn-close d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#caSidebar"
                     aria-label="Close menu"></button>
           </div>
@@ -98,6 +98,8 @@
             <i class="bi bi-list" aria-hidden="true"></i>
           </button>
           <p class="ca-topbar-title">{% block page_title %}{{ section|section_title }}{% endblock %}</p>
+          {# Test pages put their countdown here. #}
+          {% block topbar_extra %}{% endblock %}
 
           <div class="ca-topbar-actions">
             {% include "includes/theme_toggle.html" %}
@@ -117,15 +119,13 @@
           </div>
         </header>
 
-        <main class="ca-content" id="main">
+        <main class="ca-content {% block content_class %}{% endblock %}" id="main">
     {% endwith %}
   {% else %}
     {# ---------- Logged out: simple top bar, centred content ---------- #}
     <div class="ca-auth">
       <div class="ca-auth-top">
-        <a class="ca-logo me-auto" href="{% url 'home' %}">
-          <span class="ca-logo-mark" aria-hidden="true"><i class="bi bi-code-slash"></i></span>CodeArena
-        </a>
+        <div class="me-auto">{% include "includes/logo.html" with logo_id="" %}</div>
         <a class="btn btn-link btn-sm" href="{% url 'login' %}">Log in</a>
         <a class="btn btn-outline-secondary btn-sm" href="{% url 'register' %}">Register</a>
         {% include "includes/theme_toggle.html" %}

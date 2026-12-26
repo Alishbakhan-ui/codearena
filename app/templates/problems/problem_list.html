@@ -33,9 +33,9 @@
     </nav>
   </div>
 
-  <div class="card ca-table-card">
+  <section class="ca-section">
     {% if rows %}
-      <div class="table-responsive">
+      <div class="table-responsive ca-table-wrap">
         <table class="table ca-table align-middle">
           <thead>
             <tr>
@@ -46,7 +46,7 @@
           </thead>
           <tbody>
             {% for problem, can_edit in rows %}
-              <tr>
+              <tr class="ca-row-link">
                 <td><a class="ca-row-anchor" href="{% url 'problem_detail' problem.pk %}">{{ problem.title }}</a></td>
                 <td>{% include "problems/includes/difficulty_pill.html" %}</td>
                 <td>{% include "problems/includes/status_badge.html" %}</td>
@@ -55,9 +55,8 @@
                 <td>{% include "problems/includes/reference_badge.html" %}</td>
                 <td>{% include "includes/person.html" with person=problem.created_by sub=None %}</td>
                 <td class="text-end ca-nowrap">
-                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'problem_detail' problem.pk %}">View</a>
                   {% if can_edit %}
-                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'problem_edit' problem.pk %}">Edit</a>
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'problem_edit' problem.pk %}">Edit<span class="visually-hidden"> {{ problem.title }}</span></a>
                   {% endif %}
                 </td>
               </tr>
@@ -66,9 +65,11 @@
         </table>
       </div>
     {% elif selected_status or selected_difficulty %}
-      {% include "includes/empty_state.html" with icon="funnel" text="No problems match these filters." %}
+      {% url 'problem_list' as all_url %}
+      {% include "includes/empty_state.html" with icon="funnel" text="No problems match these filters." action_url=all_url action_label="Clear filters" %}
     {% else %}
-      {% include "includes/empty_state.html" with icon="journal-plus" text="No problems yet. Create the first one with New problem." %}
+      {% url 'problem_create' as new_problem_url %}
+      {% include "includes/empty_state.html" with icon="journal-plus" text="No problems yet." action_url=new_problem_url action_label="New problem" action_icon="plus-lg" %}
     {% endif %}
-  </div>
+  </section>
 {% endblock %}

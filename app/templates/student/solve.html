@@ -3,96 +3,100 @@
 
 {% block title %}{{ problem.title }} · {{ exam.title }}{% endblock %}
 
-{% block content %}
-  <a class="ca-back" href="{% url 'student_test' exam.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ exam.title }}</a>
-  <div class="ca-page-head mb-3">
-    <div class="ca-min-0">
-      <h1 class="ca-page-title">{{ problem.title }}</h1>
-      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-        {% include "problems/includes/difficulty_pill.html" %}
-        <span class="ca-badge ca-badge-tag ca-num">{{ problem.marks }} marks</span>
-        {% if entries|length > 1 %}
-          <nav class="ca-problem-switch" aria-label="Problems in this test">
-            {% for other in entries %}
-              <a class="ca-pill{% if other.problem_id == problem.pk %} active{% endif %}"
-                 href="{% url 'student_solve' exam.pk other.problem_id %}"
-                 {% if other.problem_id == problem.pk %}aria-current="page"{% endif %}
-                 title="{{ other.problem.title }}">{{ forloop.counter }}</a>
-            {% endfor %}
-          </nav>
-        {% endif %}
-      </div>
-    </div>
-    <div class="ca-page-actions align-items-center">
-      {% if state == "running" %}
-        {% include "student/includes/countdown.html" with until=deadline %}
-      {% else %}
-        <span class="ca-countdown is-ended"><i class="bi bi-stopwatch" aria-hidden="true"></i>{% if attempt.submitted_at %}Finished{% else %}Time is up{% endif %}</span>
-      {% endif %}
-    </div>
-  </div>
+{% block content_class %}ca-content-wide{% endblock %}
 
+{# The countdown sits in the top bar on test pages. #}
+{% block topbar_extra %}
+  {% if state == "running" %}
+    {% include "student/includes/countdown.html" with until=deadline %}
+  {% else %}
+    <span class="ca-countdown is-ended"><i class="bi bi-hourglass-bottom" aria-hidden="true"></i>{% if attempt.submitted_at %}Finished{% else %}Time is up{% endif %}</span>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
   {% if state == "running" %}{% include "student/includes/integrity.html" %}{% endif %}
 
-  {# Shown by the server when the attempt is over, and by student.js when the countdown reaches zero. #}
-  <div class="alert alert-danger" role="alert" data-ca-time-up {% if can_work %}hidden{% endif %}>
-    <i class="ca-alert-icon bi bi-hourglass-bottom" aria-hidden="true"></i>
-    <div class="ca-alert-text">
-      <strong>{% if attempt.submitted_at %}You finished this test.{% else %}Time is up.{% endif %}</strong> Run, Submit and autosave are closed. Your submissions are kept.
-      {% if state == "running" and not exam.is_published %}(Your teacher unpublished this test.){% endif %}
-    </div>
-  </div>
+  {# Wide screens: two columns with a drag handle (static/js/codearena.js). Small screens: stacked. #}
+  <div class="ca-split" data-ca-split="solve" data-ca-split-default="45">
 
-  <div class="row g-3">
-    {# ================= Left: the problem ================= #}
-    <div class="col-xl-6">
-      <div class="card mb-3">
-        {# Markdown, sanitised with nh3 by the markdown filter. #}
-        <div class="card-body ca-prose">
-          {{ problem.statement|markdown }}
-          {% if problem.input_format %}<h3>Input format</h3>{{ problem.input_format|markdown }}{% endif %}
-          {% if problem.output_format %}<h3>Output format</h3>{{ problem.output_format|markdown }}{% endif %}
-          {% if problem.constraints %}<h3>Constraints</h3>{{ problem.constraints|markdown }}{% endif %}
+    {# ================= Left: the problem (scrolls on its own) ================= #}
+    <section class="ca-split-left" id="ca-problem-pane" aria-label="Problem">
+      <a class="ca-back" href="{% url 'student_test' exam.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ exam.title }}</a>
+      <div class="ca-pane-head">
+        <h1 class="ca-page-title">{{ problem.title }}</h1>
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+          {% include "problems/includes/difficulty_pill.html" %}
+          <span class="small text-muted"><span class="ca-num">{{ problem.marks }}</span> marks</span>
+          {% if entries|length > 1 %}
+            <nav class="ca-problem-switch" aria-label="Problems in this test">
+              {% for other in entries %}
+                <a class="ca-pill{% if other.problem_id == problem.pk %} active{% endif %}"
+                   href="{% url 'student_solve' exam.pk other.problem_id %}"
+                   {% if other.problem_id == problem.pk %}aria-current="page"{% endif %}
+                   title="{{ other.problem.title }}">{{ forloop.counter }}<span class="visually-hidden">: {{ other.problem.title }}</span></a>
+              {% endfor %}
+            </nav>
+          {% endif %}
         </div>
-        <dl class="ca-facts ca-facts-top">
-          <div><dt>Time limit</dt><dd class="ca-num">{{ problem.time_limit_ms }} ms</dd></div>
-          <div><dt>Memory limit</dt><dd class="ca-num">{{ problem.memory_limit_mb }} MB</dd></div>
-          <div><dt>Marks</dt><dd class="ca-num">{{ problem.marks }}</dd></div>
-        </dl>
       </div>
+
+      {# Markdown, sanitised with nh3 by the markdown filter. #}
+      <div class="ca-prose">
+        {{ problem.statement|markdown }}
+        {% if problem.input_format %}<h3>Input format</h3>{{ problem.input_format|markdown }}{% endif %}
+        {% if problem.output_format %}<h3>Output format</h3>{{ problem.output_format|markdown }}{% endif %}
+        {% if problem.constraints %}<h3>Constraints</h3>{{ problem.constraints|markdown }}{% endif %}
+      </div>
+
+      <dl class="ca-facts mb-4">
+        <div><dt>Time limit</dt><dd class="ca-num">{{ problem.time_limit_ms }} ms</dd></div>
+        <div><dt>Memory limit</dt><dd class="ca-num">{{ problem.memory_limit_mb }} MB</dd></div>
+        <div><dt>Marks</dt><dd class="ca-num">{{ problem.marks }}</dd></div>
+      </dl>
 
       {# SECURITY: public test cases only (the view filters is_hidden=False). #}
-      <div class="card">
-        <div class="ca-card-head"><h2>Examples</h2><span class="ca-card-sub">Public test cases. Hidden test cases are used when you submit.</span></div>
-        {% if public_cases %}
-          <ul class="ca-list ca-examples">
-            {% for case in public_cases %}
-              <li>
-                <div class="ca-example">
-                  <div class="ca-example-title">Example {{ forloop.counter }}</div>
-                  <div class="row g-2">
-                    <div class="col-sm-6">
-                      <div class="ca-example-label">Input</div>
-                      {% include "judge/includes/clip.html" with text=case.input_data error=False %}
-                    </div>
-                    <div class="col-sm-6">
-                      <div class="ca-example-label">Expected output</div>
-                      {% include "judge/includes/clip.html" with text=case.expected_output error=False %}
-                    </div>
-                  </div>
+      <h2 class="ca-prose-heading">Examples</h2>
+      <p class="small text-muted mb-2">Public test cases. Hidden test cases are used when you submit.</p>
+      {% if public_cases %}
+        <ul class="ca-list ca-examples">
+          {% for case in public_cases %}
+            <li>
+              <div class="ca-example-title">Example {{ forloop.counter }}</div>
+              <div class="row g-2">
+                <div class="col-sm-6">
+                  <div class="ca-example-label">Input</div>
+                  {% include "judge/includes/clip.html" with text=case.input_data error=False %}
                 </div>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          {% include "includes/empty_state.html" with icon="list-check" text="No examples for this problem." %}
-        {% endif %}
-      </div>
-    </div>
+                <div class="col-sm-6">
+                  <div class="ca-example-label">Expected output</div>
+                  {% include "judge/includes/clip.html" with text=case.expected_output error=False %}
+                </div>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        {% include "includes/empty_state.html" with icon="list-check" text="No examples for this problem." %}
+      {% endif %}
+    </section>
 
-    {# ================= Right: editor, Run / Submit, results ================= #}
-    <div class="col-xl-6">
-      <div class="ca-solve"
+    <div class="ca-split-handle" role="separator" tabindex="0" aria-orientation="vertical"
+         aria-controls="ca-problem-pane" aria-label="Resize the problem and code columns"
+         aria-valuemin="25" aria-valuemax="70" aria-valuenow="45" data-ca-split-handle></div>
+
+    {# ================= Right: bar, editor, results dock ================= #}
+    <section class="ca-split-right" aria-label="Code">
+      {# Shown by the server when the attempt is over, and by student.js when the countdown reaches zero. #}
+      <div class="alert alert-danger mb-2" role="alert" data-ca-time-up {% if can_work %}hidden{% endif %}>
+        <i class="ca-alert-icon bi bi-hourglass-bottom" aria-hidden="true"></i>
+        <div class="ca-alert-text">
+          <strong>{% if attempt.submitted_at %}You finished this test.{% else %}Time is up.{% endif %}</strong> Run, Submit and autosave are closed. Your submissions are kept.
+          {% if state == "running" and not exam.is_published %}(Your teacher unpublished this test.){% endif %}
+        </div>
+      </div>
+
+      <div class="ca-bench"
            data-ca-solve
            data-submit-url="{% url 'student_solve_submit' exam.pk problem.pk %}"
            data-draft-url="{% url 'student_solve_draft' exam.pk problem.pk %}"
@@ -103,64 +107,75 @@
         {% csrf_token %}
         {{ editor|json_script:"ca-editor-data" }}
 
-        <div class="card mb-3">
-          <div class="ca-card-head ca-editor-head">
-            <div class="d-flex align-items-center gap-2">
-              <label class="small fw-semibold text-muted" for="ca-language">Language</label>
-              <select class="form-select form-select-sm ca-language-select" id="ca-language" data-ca-language
-                      {% if not can_work %}disabled{% endif %}>
-                {% for language in editor.languages %}
-                  <option value="{{ language.code }}"{% if language.code == editor.initial %} selected{% endif %}>{{ language.name }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <span class="ca-save-status" data-ca-save-status aria-live="polite">{% if can_work %}Saved{% else %}Read only{% endif %}</span>
-          </div>
-          <div class="card-body">
-            <label class="visually-hidden" for="ca-editor">Code</label>
-            <textarea id="ca-editor" class="form-control font-monospace ca-editor" rows="20" wrap="off"
-                      spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
-                      data-ca-editor {% if not can_work %}readonly{% endif %}></textarea>
-            <div class="ca-paste-note" data-ca-paste-note role="status" hidden>
-              <i class="bi bi-clipboard-x" aria-hidden="true"></i>Paste is disabled during tests.
-            </div>
-            <noscript><div class="alert alert-warning mt-2 mb-0">JavaScript is needed to write and run code.</div></noscript>
-
-            <label class="form-label small fw-semibold mt-3" for="ca-custom-input">Custom input <span class="text-muted fw-normal">(optional, used by Run)</span></label>
-            <textarea id="ca-custom-input" class="form-control font-monospace" rows="3" wrap="off"
-                      spellcheck="false" autocomplete="off" data-ca-custom-input {% if not can_work %}readonly{% endif %}></textarea>
-
-            <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
-              <button type="button" class="btn btn-outline-secondary" data-ca-run {% if not can_work %}disabled{% endif %}>
-                <i class="bi bi-play" aria-hidden="true"></i>Run
-              </button>
-              <button type="button" class="btn btn-primary" data-ca-submit {% if not can_work %}disabled{% endif %}>
-                <i class="bi bi-send" aria-hidden="true"></i>Submit
-              </button>
-              <span class="small text-muted ms-auto">
-                <span class="ca-num" data-ca-used>{{ used }}</span> of <span class="ca-num">{{ exam.max_submissions_per_problem }}</span> submissions used
-              </span>
-            </div>
-            <p class="small text-muted mt-2 mb-0">Run checks the examples and your custom input. Submit checks all test cases, including hidden ones, and counts toward the limit.</p>
-            <div class="alert alert-danger mt-3 mb-0" role="alert" data-ca-action-error hidden>
-              <i class="ca-alert-icon bi bi-x-octagon" aria-hidden="true"></i>
-              <div class="ca-alert-text" data-ca-action-error-text></div>
-            </div>
+        <div class="ca-bench-bar">
+          <label class="visually-hidden" for="ca-language">Language</label>
+          <select class="form-select form-select-sm" id="ca-language" data-ca-language
+                  {% if not can_work %}disabled{% endif %}>
+            {% for language in editor.languages %}
+              <option value="{{ language.code }}"{% if language.code == editor.initial %} selected{% endif %}>{{ language.name }}</option>
+            {% endfor %}
+          </select>
+          <span class="ca-save-status" data-ca-save-status aria-live="polite">{% if can_work %}Saved{% else %}Read only{% endif %}</span>
+          <span class="ca-paste-note" data-ca-paste-note role="status" hidden>
+            <i class="bi bi-clipboard-x" aria-hidden="true"></i>Paste is disabled during tests.
+          </span>
+          <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+            <span class="ca-bench-note"><span class="ca-num" data-ca-used>{{ used }}</span> of <span class="ca-num">{{ exam.max_submissions_per_problem }}</span> submissions used</span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-ca-run {% if not can_work %}disabled{% endif %}>
+              <i class="bi bi-play" aria-hidden="true"></i>Run
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" data-ca-submit {% if not can_work %}disabled{% endif %}>
+              <i class="bi bi-send" aria-hidden="true"></i>Submit
+            </button>
           </div>
         </div>
 
-        {# Filled by static/js/student.js from the JSON endpoint (polled every 2 s until finished). #}
-        <div class="card" data-ca-results>
-          <div class="ca-card-head">
-            <h2>Results</h2>
-            <a class="small" href="#" data-ca-results-link hidden>Open as page</a>
+        <div class="ca-bench-editor">
+          <label class="visually-hidden" for="ca-editor">Code</label>
+          <textarea id="ca-editor" class="form-control font-monospace ca-editor" rows="20" wrap="off"
+                    spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+                    data-ca-editor {% if not can_work %}readonly{% endif %}></textarea>
+        </div>
+        <noscript><div class="alert alert-warning m-2">JavaScript is needed to write and run code.</div></noscript>
+
+        <div class="ca-bench-dock">
+          <div class="ca-dock-head">
+            <ul class="nav ca-dock-tabs" role="tablist">
+              <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="ca-dock-results-tab" type="button" role="tab" data-bs-toggle="tab"
+                        data-bs-target="#ca-dock-results" aria-controls="ca-dock-results" aria-selected="true"
+                        data-ca-dock-results-tab>Results</button>
+              </li>
+              <li class="nav-item" role="presentation">
+                <button class="nav-link" id="ca-dock-input-tab" type="button" role="tab" data-bs-toggle="tab"
+                        data-bs-target="#ca-dock-input" aria-controls="ca-dock-input" aria-selected="false">Custom input</button>
+              </li>
+            </ul>
+            <a class="ca-dock-link" href="#" data-ca-results-link hidden>Open as page</a>
           </div>
-          <div data-ca-results-body>
-            {% include "includes/empty_state.html" with icon="terminal" text="Run or submit your code to see the results here." %}
+          <div class="tab-content ca-dock-body">
+            {# Filled by static/js/student.js from the JSON endpoint (polled every 2 s until finished). #}
+            <div class="tab-pane active" id="ca-dock-results" role="tabpanel" aria-labelledby="ca-dock-results-tab" tabindex="0" data-ca-results>
+              <div class="alert alert-danger m-3" role="alert" data-ca-action-error hidden>
+                <i class="ca-alert-icon bi bi-x-octagon" aria-hidden="true"></i>
+                <div class="ca-alert-text" data-ca-action-error-text></div>
+              </div>
+              <div data-ca-results-body>
+                {% include "includes/empty_state.html" with icon="terminal" text="Run or submit your code to see the results here." %}
+              </div>
+            </div>
+            <div class="tab-pane" id="ca-dock-input" role="tabpanel" aria-labelledby="ca-dock-input-tab" tabindex="0">
+              <div class="ca-dock-pad">
+                <label class="form-label small" for="ca-custom-input">Custom input <span class="text-muted fw-normal">(optional, used by Run)</span></label>
+                <textarea id="ca-custom-input" class="form-control font-monospace" rows="4" wrap="off"
+                          spellcheck="false" autocomplete="off" data-ca-custom-input {% if not can_work %}readonly{% endif %}></textarea>
+                <p class="small text-muted mt-2 mb-0">Run checks the examples and your custom input. Submit checks all test cases, including hidden ones, and counts toward the limit of <span class="ca-num">{{ exam.max_submissions_per_problem }}</span>.</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   </div>
 {% endblock %}
 

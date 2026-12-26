@@ -10,32 +10,30 @@
     {% else %}
       <a class="ca-back" href="{% url 'exam_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Tests</a>
     {% endif %}
-    <h1 class="ca-page-title mb-3">{{ title }}</h1>
+    <h1 class="ca-page-title mb-4">{{ title }}</h1>
     <form method="post" novalidate>
       {% csrf_token %}
       {% include "includes/form_errors.html" %}
 
-      <div class="card mb-3">
-        <div class="card-header">Settings</div>
-        <div class="card-body">
-          {% for field in form.main_fields %}
-            {% include "includes/field.html" %}
-          {% endfor %}
-        </div>
-      </div>
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Settings</h2></div>
+        {% for field in form.main_fields %}
+          {% include "includes/field.html" %}
+        {% endfor %}
+      </section>
 
-      <div class="card ca-table-card mb-3">
-        <div class="ca-card-head">
+      <section class="ca-section">
+        <div class="ca-section-head">
           <div>
             <h2>Problems</h2>
-            <div class="ca-card-sub">
+            <div class="ca-section-sub">
               Tick the problems to include. The order numbers decide their order in the test (lowest first).
               Only published problems are listed.
             </div>
           </div>
         </div>
         {% if form.problem_rows %}
-          <div class="table-responsive">
+          <div class="table-responsive ca-table-wrap">
             <table class="table ca-table align-middle">
               <thead><tr><th>Include</th><th>Problem</th><th>Difficulty</th><th>Order</th></tr></thead>
               <tbody>
@@ -59,11 +57,12 @@
             </table>
           </div>
         {% else %}
-          {% include "includes/empty_state.html" with icon="journal-code" text="There are no published problems yet. Publish a problem first." %}
+          {% url 'problem_list' as bank_url %}
+          {% include "includes/empty_state.html" with icon="journal-code" text="No published problems yet. Publish a problem first." action_url=bank_url action_label="Open the question bank" %}
         {% endif %}
-      </div>
+      </section>
 
-      <div class="d-flex gap-2">
+      <div class="d-flex flex-wrap gap-2">
         <button type="submit" class="btn btn-primary">Save test</button>
         {% if exam %}
           <a class="btn btn-link" href="{% url 'exam_detail' exam.pk %}">Cancel</a>

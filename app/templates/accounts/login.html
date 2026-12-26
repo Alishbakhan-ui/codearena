@@ -1,9 +1,10 @@
-{% extends "auth_base.html" %}
+{% extends "auth_split.html" %}
 
 {% block title %}Log in{% endblock %}
+{% block meta_description %}Log in to CodeArena, your class's online code judge, to take tests and see your results.{% endblock %}
 
 {% block content %}
-  <h1>Log in</h1>
+  <h1 class="ca-auth-title">Log in</h1>
   <p class="text-muted mb-4">For teachers and students.</p>
   <form method="post" novalidate>
     {% csrf_token %}
@@ -11,15 +12,14 @@
     {% include "includes/form_fields.html" %}
     <button type="submit" class="btn btn-primary w-100">Log in</button>
   </form>
-  <hr class="my-4">
-  <div class="ca-auth-links">
+  <div class="ca-auth-links mt-4">
     <a href="{% url 'password_reset' %}">Forgot your password?</a>
     <a href="{% url 'register' %}">Register as a student</a>
   </div>
 {% endblock %}
 
-{% block below_card %}
-  <p class="text-center small mt-3 mb-0">
+{% block below_form %}
+  <p class="small mt-5 mb-0">
     <a class="text-muted" href="{% url 'admin_login' %}"><i class="bi bi-shield-lock" aria-hidden="true"></i> Administrator login</a>
   </p>
 {% endblock %}
