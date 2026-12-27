@@ -32,6 +32,7 @@ def student_result_rows(submission):
                 "hidden": False,
                 "verdict": result.verdict,
                 "time_ms": result.time_ms,
+                "memory_kb": result.memory_kb,
                 "input": submission.custom_input,  # The student's own input.
                 "expected": None,
                 "output": result.actual_output,
@@ -57,6 +58,7 @@ def student_result_rows(submission):
             "hidden": False,
             "verdict": result.verdict,
             "time_ms": result.time_ms,
+            "memory_kb": result.memory_kb,
             "input": case.input_data,
             "expected": case.expected_output,
             "output": result.actual_output,
@@ -81,6 +83,7 @@ def submission_status_data(submission):
     for row in student_result_rows(submission):
         item = {key: row[key] for key in ("number", "custom", "hidden", "verdict", "time_ms")}
         if not row["hidden"]:
+            item["memory_kb"] = row["memory_kb"]  # Public and custom rows only, like the texts.
             for key in ("input", "expected", "output", "stderr"):
                 if row[key] is None:
                     item[key] = None
@@ -106,6 +109,8 @@ def submission_status_data(submission):
         "total": submission.total_count,
         "max_time_ms": submission.max_time_ms,
         "time_limit_ms": submission.problem.time_limit_ms,
+        "max_memory_kb": submission.max_memory_kb,
+        "memory_limit_mb": submission.problem.memory_limit_mb,
         "compile_output": compile_output,
         "compile_output_length": compile_length,
         "results": results,

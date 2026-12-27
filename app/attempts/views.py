@@ -23,7 +23,7 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.models import User
 from accounts.permissions import role_required
 from judge.models import Submission
-from judge.services import SubmissionRefused
+from judge.services import RunRateLimited, SubmissionRefused
 from problems.constants import LANGUAGES
 from problems.models import ExamProblem
 
@@ -288,6 +288,11 @@ def submit(request, exam_pk, problem_pk):
         )
     except AttemptClosed as error:
         return _json_error(str(error), 403, time_up=True)
+    except RunRateLimited as error:
+        # Too many Runs: nothing was created. student.js shows the message next to the buttons.
+        response = _json_error(str(error), 429, rate_limited=True, retry_after=error.retry_after)
+        response["Retry-After"] = str(error.retry_after)
+        return response
     except SubmissionRefused as error:
         return _json_error(str(error), 409)
     return JsonResponse({

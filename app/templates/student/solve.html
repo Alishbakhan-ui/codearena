@@ -120,6 +120,10 @@
             <i class="bi bi-clipboard-x" aria-hidden="true"></i>Paste is disabled during tests.
           </span>
           <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+            {# Shown by student.js when the server refuses a Run for the rate limit (judge/ratelimit.py). #}
+            <span class="ca-rate-note" data-ca-rate-note role="alert" hidden>
+              <i class="bi bi-hourglass-split" aria-hidden="true"></i><span data-ca-rate-note-text></span>
+            </span>
             <span class="ca-bench-note"><span class="ca-num" data-ca-used>{{ used }}</span> of <span class="ca-num">{{ exam.max_submissions_per_problem }}</span> submissions used</span>
             <button type="button" class="btn btn-outline-secondary btn-sm" data-ca-run {% if not can_work %}disabled{% endif %}>
               <i class="bi bi-play" aria-hidden="true"></i>Run

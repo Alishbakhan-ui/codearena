@@ -24,7 +24,7 @@ from problems.views import render_problem_detail, teacher_or_admin
 from .forms import TryCodeForm
 from .models import Submission
 from .rejudge import rejudge_submission
-from .services import SubmissionRefused, create_submission
+from .services import RunRateLimited, SubmissionRefused, create_submission
 
 
 @teacher_or_admin
@@ -43,6 +43,14 @@ def try_code(request, pk):
                 kind=form.cleaned_data["kind"],
                 custom_input=form.cleaned_data["custom_input"],
             )
+        except RunRateLimited as error:
+            # Too many Runs: nothing was created. Shown next to the Run button
+            # (problems/problem_detail.html), with status 429.
+            form.rate_limit_message = str(error)
+            response = render_problem_detail(request, problem, try_form=form)
+            response.status_code = 429
+            response["Retry-After"] = str(error.retry_after)
+            return response
         except SubmissionRefused as error:
             form.add_error(None, str(error))
         else:

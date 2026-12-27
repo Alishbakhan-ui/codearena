@@ -1,10 +1,17 @@
 """Template helpers for judge results. Usage: {% load judge_ui %}"""
 from django import template
 
+from judge.formatting import format_memory
 from judge.models import Submission
 from judge.strip import build_cells, strip_context
 
 register = template.Library()
+
+
+@register.filter
+def memory(kb):
+    """{{ result.memory_kb|memory }} -> "512 KB", "12.3 MB", or "–" when not measured."""
+    return format_memory(kb)
 
 
 @register.inclusion_tag("judge/includes/test_strip.html")

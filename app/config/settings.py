@@ -89,6 +89,12 @@ CACHES = {
     }
 }
 
+# Rate limit for "Run" (judge/ratelimit.py, counted in the cache above):
+# per user, at most this many runs per minute and per hour. Submit is not
+# limited by this (it has the per-problem submission limit of the test).
+RUN_RATE_LIMIT_PER_MINUTE = env.int("RUN_RATE_LIMIT_PER_MINUTE", default=10)
+RUN_RATE_LIMIT_PER_HOUR = env.int("RUN_RATE_LIMIT_PER_HOUR", default=30)
+
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL
 CELERY_WORKER_CONCURRENCY = env.int("CELERY_CONCURRENCY", default=2)
@@ -156,6 +162,8 @@ MESSAGE_TAGS = {message_constants.ERROR: "danger"}
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
+# A friendly "This page expired" page instead of Django's technical CSRF page.
+CSRF_FAILURE_VIEW = "core.views.csrf_failure"
 
 # --- AI features (used in later tasks) ------------------------------------
 AI_ENABLED = env.bool("AI_ENABLED", default=False)

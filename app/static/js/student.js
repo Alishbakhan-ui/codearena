@@ -299,6 +299,16 @@
      templates/judge/includes/test_strip.html (judge/strip.py). Each square carries only
      the test number, hidden or public, and the verdict; hidden ones get a lock. */
   var STRIP_TONES = { AC: "ac", WA: "fail", RE: "fail", CE: "ce", TLE: "limit", MLE: "limit", OLE: "limit", IE: "ie" };
+  // Same icons as judge/strip.py ICONS.
+  var STRIP_ICONS = { TLE: "clock", MLE: "cpu", OLE: "text-paragraph" };
+
+  // Same as judge/formatting.py format_memory: KB below 1024, MB with one decimal above; 0 = not measured.
+  function formatMemory(kb) {
+    kb = Number(kb) || 0;
+    if (kb <= 0) return "–";
+    if (kb < 1024) return Math.round(kb) + " KB";
+    return (kb / 1024).toFixed(1) + " MB";
+  }
   var STRIP_MAX = 60;
 
   function stripCell(number, hidden, verdict, missing) {
@@ -310,8 +320,14 @@
     cell.setAttribute("role", "listitem");
     cell.title = label;
     cell.appendChild(el("span", "visually-hidden", label));
+    var iconName = verdict ? STRIP_ICONS[verdict] : "";
+    if (iconName) {
+      var icon = el("i", "bi bi-" + iconName);
+      icon.setAttribute("aria-hidden", "true");
+      cell.appendChild(icon);
+    }
     if (hidden) {
-      var lock = el("i", "bi bi-lock-fill");
+      var lock = el("i", iconName ? "bi bi-lock-fill ca-strip-lock" : "bi bi-lock-fill");
       lock.setAttribute("aria-hidden", "true");
       cell.appendChild(lock);
     }
@@ -378,6 +394,9 @@
     line.appendChild(meta("Status", statusNode));
     line.appendChild(meta("Verdict", data.internal_error ? "System error" : (data.verdict_display || "–")));
     line.appendChild(meta("Max time", data.max_time_ms + " ms (limit " + data.time_limit_ms + ")"));
+    if (data.memory_limit_mb !== undefined) {
+      line.appendChild(meta("Peak memory", formatMemory(data.max_memory_kb) + " (limit " + data.memory_limit_mb + " MB)"));
+    }
     body.appendChild(line);
 
     if (data.internal_error) {
@@ -411,7 +430,10 @@
         }
         if (row.custom && !row.verdict) rowHead.appendChild(el("span", "small text-muted", "Ran"));
         else rowHead.appendChild(verdictBadge(row.verdict, ""));
-        rowHead.appendChild(el("span", "ca-num small text-muted ms-auto", row.time_ms + " ms"));
+        var usage = row.time_ms + " ms";
+        // Memory only for public and custom rows (the server sends none for hidden ones).
+        if (!row.hidden && row.memory_kb !== undefined) usage += " · " + formatMemory(row.memory_kb);
+        rowHead.appendChild(el("span", "ca-num small text-muted ms-auto", usage));
         item.appendChild(rowHead);
 
         // Hidden test cases: only number, verdict and time (the server sends nothing else).
@@ -445,6 +467,8 @@
     var usedText = root.querySelector("[data-ca-used]");
     var errorBox = root.querySelector("[data-ca-action-error]");
     var errorText = root.querySelector("[data-ca-action-error-text]");
+    var rateNote = root.querySelector("[data-ca-rate-note]");
+    var rateNoteText = root.querySelector("[data-ca-rate-note-text]");
     var pasteNote = root.querySelector("[data-ca-paste-note]");
     var resultsBody = root.querySelector("[data-ca-results-body]");
     var resultsLink = root.querySelector("[data-ca-results-link]");
@@ -745,6 +769,21 @@
 
     function hideError() { errorBox.hidden = true; }
 
+    // "Too many runs. Try again in N seconds." next to the buttons (the server
+    // refused it with 429 and created nothing). Hidden again when the wait is over.
+    var rateTimer = null;
+
+    function showRateNote(message, seconds) {
+      if (!rateNote) {
+        showError(message);
+        return;
+      }
+      rateNoteText.textContent = message;
+      rateNote.hidden = false;
+      window.clearTimeout(rateTimer);
+      rateTimer = window.setTimeout(function () { rateNote.hidden = true; }, Math.max(1, Number(seconds) || 5) * 1000);
+    }
+
     function track(url) {
       window.clearTimeout(pollTimer);
       poll(url, 0);
@@ -792,6 +831,10 @@
           return;
         }
         setBusy(false);
+        if (result.status === 429 && result.data.rate_limited) {
+          showRateNote(result.data.error, result.data.retry_after);
+          return;
+        }
         showError(result.data.error);
         if (result.data.time_up) timeUp();
       }).catch(function () {

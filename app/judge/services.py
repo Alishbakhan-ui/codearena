@@ -7,6 +7,7 @@ from django.db import transaction
 from problems.constants import Language
 
 from .models import Submission
+from .ratelimit import take_run_slot, too_many_runs_message
 from .tasks import judge_submission
 
 logger = logging.getLogger(__name__)
@@ -18,10 +19,19 @@ class SubmissionRefused(Exception):
     """The submission was not accepted. The message is shown to the user."""
 
 
+class RunRateLimited(SubmissionRefused):
+    """Too many Runs (judge/ratelimit.py). retry_after: seconds until the next Run is allowed."""
+
+    def __init__(self, retry_after):
+        self.retry_after = retry_after
+        super().__init__(too_many_runs_message(retry_after))
+
+
 def create_submission(user, problem, language, code, kind, custom_input="", exam=None):
     """
     Save a new submission and put it in the judging queue.
     Only one submission per user per problem may be queued or running.
+    Runs are rate limited per user (RunRateLimited); Submit is not.
     """
     if language not in Language.values:
         raise SubmissionRefused("Unknown language.")
@@ -38,6 +48,13 @@ def create_submission(user, problem, language, code, kind, custom_input="", exam
                 "You already have a submission for this problem that is still being judged. "
                 "Wait until it has finished, then try again."
             )
+
+        # Checked last, so a run refused for another reason does not use up
+        # the user's allowance. Refused here: no submission is created.
+        if kind == Submission.Kind.RUN:
+            wait = take_run_slot(user.pk)
+            if wait:
+                raise RunRateLimited(wait)
 
         submission = Submission.objects.create(
             user=user,

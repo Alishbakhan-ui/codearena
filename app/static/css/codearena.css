@@ -53,6 +53,14 @@
   --ca-code-border: #1A1A1A;
   --ca-code-border-w: 2px;
 
+  /* Program text boxes (per-test input / expected / output / stderr, .ca-out):
+     light in light mode, dark in dark mode. Code listings and the editor stay dark. */
+  --ca-out-bg: #F4F2EC;
+  --ca-out-text: #1A1A1A;
+  --ca-out-border: #D6D1C4;
+  --ca-out-error: #B42318;
+  --ca-out-faint: #6F6F6F;
+
   /* Verdict and status colours (text on solid fills is always white). */
   --ca-green: #1E7F45;
   --ca-green-fg: #1E7F45;
@@ -61,6 +69,7 @@
   --ca-darkred: #7A1C1C;
   --ca-darkred-border: #7A1C1C;
   --ca-amber-fg: #9A6200;
+  --ca-amber-soft: #FFF1D6;         /* light amber fill of TLE / MLE / OLE test squares */
   --ca-blue-fg: #1D5FD1;
   --ca-grey: #5F6368;
 
@@ -142,6 +151,12 @@
   --ca-code-border: #2C3038;
   --ca-code-border-w: 1px;
 
+  --ca-out-bg: #0E0F12;
+  --ca-out-text: #E6E3DC;
+  --ca-out-border: #2C3038;
+  --ca-out-error: #FF9C94;
+  --ca-out-faint: #6C7079;
+
   --ca-green: #1E7F45;
   --ca-green-fg: #5CC98A;
   --ca-red: #C62828;
@@ -149,6 +164,7 @@
   --ca-darkred: #8B1E1E;
   --ca-darkred-border: #B54444;
   --ca-amber-fg: #F2B23A;
+  --ca-amber-soft: rgba(242, 178, 58, 0.22);
   --ca-blue-fg: #6EA8FE;
   --ca-grey: #5F6368;
 
@@ -1280,13 +1296,15 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   -moz-tab-size: 4;
 }
 
-/* Small dark output box inside tables. Wraps, never widens the table. */
+/* Small output box inside tables (program text). Light with a thin border in
+   light mode, dark in dark mode (--ca-out-*). Wraps, never widens the table. */
 .ca-out {
   margin: 0;
   padding: 0.4rem 0.55rem;
   min-height: 1.9rem;
-  background-color: var(--ca-code-bg);
-  color: var(--ca-code-text);
+  background-color: var(--ca-out-bg);
+  color: var(--ca-out-text);
+  border: 1px solid var(--ca-out-border);
   border-radius: var(--ca-radius-sm);
   font-family: var(--ca-mono);
   font-size: 0.75rem;
@@ -1296,8 +1314,8 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   tab-size: 4;
   -moz-tab-size: 4;
 }
-.ca-out.is-error { color: var(--ca-code-error); }
-.ca-out.is-empty { color: var(--ca-code-faint); font-style: italic; }
+.ca-out.is-error { color: var(--ca-out-error); }
+.ca-out.is-empty { color: var(--ca-out-faint); font-style: italic; }
 
 /* Cut text with a "Show all" toggle. */
 .ca-clip details { margin-top: 0.3rem; }
@@ -1538,12 +1556,26 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   border: 1.5px solid transparent;
   border-radius: 3px;
   line-height: 1;
+  position: relative;
 }
 .ca-strip-cell i { font-size: 8px; line-height: 1; }
 .ca-s-ac    { background-color: var(--ca-green); border-color: var(--ca-green); color: var(--ca-on-solid); }
 .ca-s-fail  { background-color: var(--ca-red); border-color: var(--ca-red); color: var(--ca-on-solid); }
 .ca-s-ce    { background-color: var(--ca-darkred); border-color: var(--ca-darkred-border); color: var(--ca-on-solid); }
-.ca-s-limit { background-color: transparent; border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
+/* TLE / MLE / OLE: amber border, light amber fill and an icon (clock / cpu / text). */
+.ca-s-limit { background-color: var(--ca-amber-soft); border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
+.ca-s-limit i { font-size: 9px; font-weight: 700; }
+/* A hidden limit square: the lock moves to the corner, the verdict icon stays in the middle. */
+.ca-strip-cell .ca-strip-lock {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  padding: 1px;
+  font-size: 6px;
+  border-radius: 50%;
+  background-color: var(--ca-surface);
+  color: var(--ca-muted);
+}
 .ca-s-ie    { background-color: var(--ca-grey); border-color: var(--ca-grey); color: var(--ca-on-solid); }
 .ca-s-none,
 .ca-s-other { background-color: var(--ca-track); border-color: var(--ca-muted-line); color: var(--ca-muted); }
@@ -1551,6 +1583,7 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-strip-count { font-family: var(--ca-mono); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 .ca-strip-sm .ca-strip-cell { width: 12px; height: 12px; border-width: 1px; border-radius: 2px; }
 .ca-strip-sm .ca-strip-cell i { font-size: 6px; }
+.ca-strip-sm .ca-strip-cell .ca-strip-lock { top: -4px; right: -4px; font-size: 5px; }
 .ca-strip-sm .ca-strip { gap: 2px; }
 .ca-strip-sm .ca-strip-count { font-size: 0.75rem; color: var(--ca-muted); }
 
@@ -1741,3 +1774,27 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 
 /* The student's own row in the standings. */
 .ca-table tr.ca-row-self > * { background: var(--ca-accent-soft); }
+
+/* ==========================================================================
+   Task 5C-1: peak memory next to the time, the Run rate-limit note, error pages
+   ========================================================================== */
+
+/* Peak memory under the time in result tables (monospace via .ca-num). */
+.ca-mem { font-size: 0.75rem; color: var(--ca-muted); }
+
+/* "Too many runs. Try again in N seconds." next to the Run / Submit buttons. */
+.ca-rate-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ca-amber-fg);
+  background-color: var(--ca-amber-soft);
+  border: 1px solid var(--ca-amber-fg);
+  border-radius: var(--ca-radius-sm);
+}
+
+/* 403 / 404 / expired page (the standalone 500 page has its own inline styles). */
+.ca-error-card { max-width: 32rem; }

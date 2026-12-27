@@ -43,6 +43,10 @@
       <div class="ca-stat-num">{{ submission.max_time_ms }}<small> ms</small></div>
       <div class="ca-stat-label">Max time, limit <span class="ca-num">{{ submission.problem.time_limit_ms }}</span> ms</div>
     </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ submission.max_memory_kb|memory }}</div>
+      <div class="ca-stat-label">Peak memory, limit <span class="ca-num">{{ submission.problem.memory_limit_mb }}</span> MB</div>
+    </div>
   </div>
 
   {# One square per test case. Built from the student rows: hidden ones carry only number and verdict. #}
@@ -80,11 +84,11 @@
       <div class="table-responsive ca-table-wrap">
         <table class="table ca-table ca-fixed-table align-top">
           <colgroup>
-            <col style="width: 8rem"><col style="width: 7.5rem"><col style="width: 5rem">
+            <col style="width: 8rem"><col style="width: 7.5rem"><col style="width: 6.5rem">
             <col><col><col><col>
           </colgroup>
           <thead>
-            <tr><th>Test</th><th>Verdict</th><th>Time</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
+            <tr><th>Test</th><th>Verdict</th><th>Time / memory</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
           </thead>
           <tbody>
             {% for row in rows %}
@@ -101,7 +105,11 @@
                   {% if row.custom and not row.verdict %}<span class="small text-muted">Ran</span>
                   {% else %}{% include "judge/includes/verdict_badge.html" with verdict=row.verdict verdict_status=None student_view=True %}{% endif %}
                 </td>
-                <td class="ca-num ca-nowrap">{{ row.time_ms }} ms</td>
+                <td class="ca-nowrap">
+                  <div class="ca-num">{{ row.time_ms }} ms</div>
+                  {# Hidden rows carry no memory value (attempts/results.py): only number, verdict and time. #}
+                  {% if not row.hidden %}<div class="ca-num ca-mem" title="Peak memory">{{ row.memory_kb|memory }}</div>{% endif %}
+                </td>
                 {% if row.hidden %}
                   <td colspan="4"><span class="small text-muted"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden test case: only the verdict and time are shown.</span></td>
                 {% else %}
