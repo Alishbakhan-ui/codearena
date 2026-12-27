@@ -9,9 +9,15 @@
 {% endblock %}
 
 {% block content %}
-  <a class="ca-back" href="{% url 'problem_detail' submission.problem.pk %}#try-code">
-    <i class="bi bi-arrow-left" aria-hidden="true"></i>{{ submission.problem.title }}
-  </a>
+  {% if manage_exam and attempt %}
+    <a class="ca-back" href="{% url 'exam_attempt_detail' exam.pk attempt.pk %}#problem-{{ submission.problem_id }}">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>{{ submission.user.display_name }} · {{ exam.title }}
+    </a>
+  {% else %}
+    <a class="ca-back" href="{% url 'problem_detail' submission.problem.pk %}#try-code">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>{{ submission.problem.title }}
+    </a>
+  {% endif %}
   <div class="ca-page-head mb-3">
     <div class="ca-min-0">
       <h1 class="ca-page-title">Submission <span class="ca-num">#{{ submission.pk }}</span></h1>
@@ -19,8 +25,21 @@
         {% include "includes/person.html" with person=submission.user sub=None %}
         <span>· {{ submission.get_kind_display }} · {{ submission.get_language_display }} ·
           <span class="ca-num">{{ submission.created_at|date:"Y-m-d H:i:s" }}</span></span>
+        {% if manage_exam %}<span>· {{ submission.problem.title }} in <a href="{% url 'exam_results' exam.pk %}">{{ exam.title }}</a></span>{% endif %}
+        {% if submission.flagged_for_review %}<span class="ca-badge ca-badge-danger"><i class="bi bi-flag-fill" aria-hidden="true"></i>Flagged</span>{% endif %}
       </div>
     </div>
+    {% if manage_exam and can_rejudge is not None %}
+      <div class="ca-page-actions">
+        <form method="post" action="{% url 'teacher_submission_rejudge' submission.pk %}" class="m-0"
+              onsubmit="return confirm('Rejudge this submission with the same code and language? Its score can change. The earlier result is kept in its history.');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-secondary" {% if not can_rejudge %}disabled title="{% if submission.kind == 'run' %}Runs are not scored{% else %}Wait until judging has finished{% endif %}"{% endif %}>
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>Rejudge
+          </button>
+        </form>
+      </div>
+    {% endif %}
   </div>
   <p class="small text-muted mb-4"><i class="bi bi-eye" aria-hidden="true"></i> Teacher view: hidden test case details are shown on this page.</p>
 
@@ -75,6 +94,57 @@
   {% endif %}
   {% if submission.attempts > 1 %}
     <p class="small text-muted">Judged on attempt {{ submission.attempts }} (earlier attempts hit an internal error).</p>
+  {% endif %}
+
+  {# ---------- Test owner: score in the test, feedback, judge history ---------- #}
+  {% if manage_exam %}
+    <div class="row g-5">
+      <div class="col-lg-7">
+        {% if attempt and problem_result %}
+          <section class="ca-section">
+            <div class="ca-section-head">
+              <h2>Score in the test</h2>
+              <span class="ca-section-sub">
+                {% if is_counted %}This submission counts{% elif scored %}This submission does not count ({{ exam.get_counted_submission_display|lower }}){% else %}Not scored{% endif %}
+                {% if scored and scored.penalty %} · −{{ scored.penalty|floatformat:"-2" }} wrong-attempt penalty{% endif %}
+              </span>
+            </div>
+            {% include "problems/includes/score_override.html" with pr=problem_result history=override_history %}
+          </section>
+        {% elif not attempt %}
+          <p class="small text-muted">This student has no attempt at the test any more, so there is no score to change.</p>
+        {% else %}
+          <p class="small text-muted">This problem is no longer part of the test, so it does not count.</p>
+        {% endif %}
+      </div>
+      <div class="col-lg-5">
+        <section class="ca-section">
+          <div class="ca-section-head">
+            <h2>Feedback</h2>
+            {% if submission.feedback_updated_at %}<span class="ca-section-sub">Saved <span class="ca-num">{{ submission.feedback_updated_at|date:"Y-m-d H:i" }}</span></span>{% endif %}
+          </div>
+          <form method="post" action="{% url 'teacher_submission_feedback' submission.pk %}">
+            {% csrf_token %}
+            {% include "includes/field.html" with field=feedback_form.feedback %}
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check2" aria-hidden="true"></i>Save feedback</button>
+          </form>
+        </section>
+        {% if judge_history %}
+          <section class="ca-section">
+            <div class="ca-section-head"><h2>Earlier results</h2><span class="ca-section-sub">Before each rejudge</span></div>
+            <ul class="ca-list">
+              {% for item in judge_history %}
+                <li>
+                  <span>{% include "judge/includes/verdict_badge.html" with verdict=item.verdict verdict_status=None %}
+                    <span class="ca-num ms-1">{% if item.test_score is not None %}{{ item.test_score|floatformat:"-2" }} / {{ submission.problem.marks }}{% else %}–{% endif %}</span></span>
+                  <span class="small text-muted ca-num">{{ item.judged_at|date:"Y-m-d H:i:s" }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endif %}
+      </div>
+    </div>
   {% endif %}
 
   {% if submission.compile_output %}

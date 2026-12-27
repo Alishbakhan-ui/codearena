@@ -46,6 +46,9 @@ class Submission(models.Model):
     ai_score = models.FloatField(null=True, blank=True)  # Set by the AI judge (later task).
     final_score = models.FloatField(null=True, blank=True)  # Test + AI score (later task).
     flagged_for_review = models.BooleanField(default=False)
+    # The teacher's feedback on this submission. Students see it only after results are released.
+    teacher_feedback = models.TextField(blank=True)
+    feedback_updated_at = models.DateTimeField(null=True, blank=True)
 
     attempts = models.PositiveIntegerField(default=0)  # How many times the worker started judging it.
     created_at = models.DateTimeField(auto_now_add=True)
@@ -87,3 +90,19 @@ class TestResult(models.Model):
 
     def __str__(self):
         return f"Result {self.pk} of submission {self.submission_id}: {self.verdict or '-'}"
+
+
+class SubmissionJudgeHistory(models.Model):
+    """An earlier result of a submission, saved each time a teacher rejudges it (judge/rejudge.py)."""
+
+    submission = models.ForeignKey(Submission, on_delete=models.CASCADE, related_name="judge_history")
+    verdict = models.CharField(max_length=3, choices=Verdict.choices, blank=True)
+    test_score = models.FloatField(null=True, blank=True)
+    judged_at = models.DateTimeField()  # When this earlier result was made.
+
+    class Meta:
+        ordering = ["-judged_at", "-id"]
+        verbose_name_plural = "submission judge history"
+
+    def __str__(self):
+        return f"Earlier result of submission {self.submission_id}: {self.verdict or '-'}"

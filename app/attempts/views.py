@@ -28,6 +28,7 @@ from problems.constants import LANGUAGES
 from problems.models import ExamProblem
 
 from .forms import DraftForm, JoinForm, StudentCodeForm
+from .grading import attempt_result, exam_results, standings
 from .models import ExamAttempt
 from .results import is_internal_error, student_result_rows, submission_status_data
 from .services import (
@@ -150,10 +151,38 @@ def test_page(request, exam_pk):
             })
         context["rows"] = rows
         if context["state"] == "finished" and exam.results_released:
-            context["marks"], context["out_of"] = attempt_marks(attempt)
+            context.update(_released_results(attempt, rows))
     else:
         context["problem_count"] = exam.exam_problems.count()
     return render(request, "student/test.html", context)
+
+
+def _released_results(attempt, rows):
+    """
+    What a student sees once results are released: the score per problem, the
+    total, the teacher's feedback and (if the teacher switched it on) the
+    standings. Only scores and the teacher's own words: no test case data.
+    """
+    exam = attempt.exam
+    result = attempt_result(attempt)
+    for row in rows:
+        row["result"] = result.for_problem(row["problem"].pk)
+    feedback = (
+        Submission.objects.filter(user_id=attempt.student_id, exam=exam)
+        .exclude(teacher_feedback="")
+        .select_related("problem")
+        .order_by("created_at")
+    )
+    context = {
+        "result": result,
+        "marks": result.total,
+        "out_of": result.out_of,
+        "feedback_submissions": feedback,
+        "released": True,
+    }
+    if exam.show_standings:
+        context["standings"] = standings(exam_results(exam))
+    return context
 
 
 @student_only
@@ -311,4 +340,8 @@ def submission_page(request, pk):
         "rows": student_result_rows(submission),
         "internal_error": is_internal_error(submission),
     }
+    # The teacher's feedback, only once results are released and the attempt is over.
+    if submission.exam_id and submission.exam.results_released and submission.teacher_feedback:
+        attempt = ExamAttempt.objects.filter(student=request.user, exam_id=submission.exam_id).first()
+        context["show_feedback"] = attempt is not None and attempt.state() == "finished"
     return render(request, "student/submission.html", context)

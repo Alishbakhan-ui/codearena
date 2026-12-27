@@ -10,7 +10,7 @@ from accounts.emails import send_welcome_email
 from accounts.models import User
 from accounts.permissions import role_required
 from attempts.models import ExamAttempt
-from attempts.services import attempt_marks
+from attempts.grading import attempt_result
 from judge.constants import Verdict
 from judge.models import Submission
 from notifications.models import EmailLog
@@ -139,7 +139,12 @@ def student_home(request):
     finished = finished_all[:5]
     for attempt in finished:
         if attempt.exam.results_released:
-            attempt.marks, attempt.out_of = attempt_marks(attempt)
+            # Scores per problem, the total and the teacher's comment (attempts/grading.py).
+            attempt.result = attempt_result(attempt)
+            attempt.marks, attempt.out_of = attempt.result.total, attempt.result.out_of
+            attempt.feedback_count = Submission.objects.filter(
+                user_id=attempt.student_id, exam_id=attempt.exam_id
+            ).exclude(teacher_feedback="").count()
 
     context = {
         "upcoming": upcoming,

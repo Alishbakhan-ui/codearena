@@ -1676,3 +1676,68 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   .ca-split .ca-bench-dock { flex: 0 0 38%; min-height: 9rem; }
   .ca-split .ca-dock-body { flex: 1 1 auto; max-height: none; }
 }
+
+/* ==========================================================================
+   Test results (task 5B): results grid, score cells, analytics bars,
+   override details, teacher feedback. Light and dark use the same variables.
+   ========================================================================== */
+.ca-badge-sm { padding: 0.08rem 0.4rem; font-size: 0.6875rem; border-width: 1px; }
+
+/* Results grid: one row per student; the name column stays put while the problems scroll. */
+.ca-results-grid th, .ca-results-grid td { white-space: nowrap; }
+.ca-results-grid thead th { vertical-align: bottom; }
+.ca-results-grid .ca-grid-name {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 13rem;
+  background: var(--ca-bg);
+  box-shadow: inset -1px 0 0 var(--ca-line);
+}
+.ca-grid-person { color: inherit; text-decoration: none; }
+.ca-grid-person:hover .ca-person-name { color: var(--ca-link); text-decoration: underline; }
+.ca-grid-person:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; border-radius: var(--ca-radius-sm); }
+
+.ca-score { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.35rem; }
+.ca-score-num { font-weight: 600; }
+.ca-score-badge .ca-verdict { padding: 0.08rem 0.35rem; font-size: 0.6875rem; }
+
+/* Score distribution: plain HTML/CSS bars, no chart library. */
+.ca-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; max-width: 40rem; }
+.ca-bar-row { display: grid; grid-template-columns: 5.5rem 1fr 2.5rem; align-items: center; gap: 0.75rem; }
+.ca-bar-label { font-size: 0.8125rem; color: var(--ca-muted); text-align: right; }
+.ca-bar-track { height: 0.875rem; border-radius: var(--ca-radius-sm); background: var(--ca-track); overflow: hidden; }
+.ca-bar-fill { display: block; height: 100%; min-width: 0; border-radius: var(--ca-radius-sm); background: var(--ca-accent); }
+.ca-bar-count { font-size: 0.8125rem; font-weight: 600; }
+
+/* Fold-out forms (override score, override history). */
+.ca-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ca-link);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.ca-details > summary::-webkit-details-marker { display: none; }
+.ca-details > summary::before { content: "\25B8"; font-size: 0.75em; transition: transform 0.15s ease; }
+.ca-details[open] > summary::before { transform: rotate(90deg); }
+.ca-details > summary:hover { color: var(--ca-link-hover); }
+.ca-details > summary:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; border-radius: var(--ca-radius-sm); }
+@media (prefers-reduced-motion: reduce) { .ca-details > summary::before { transition: none; } }
+.ca-narrow-form { max-width: 26rem; }
+
+/* The teacher's words (feedback, comments, override reasons, flag notes). */
+.ca-feedback {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--ca-line);
+  border-radius: var(--ca-radius-sm);
+  background: var(--ca-surface-2);
+  overflow-wrap: anywhere;
+}
+.ca-feedback-sm { padding: 0.4rem 0.75rem; font-size: 0.875rem; }
+
+/* The student's own row in the standings. */
+.ca-table tr.ca-row-self > * { background: var(--ca-accent-soft); }

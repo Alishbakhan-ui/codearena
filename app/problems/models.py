@@ -232,6 +232,11 @@ class Exam(models.Model):
     # Students can join (with the access code) only a published test.
     is_published = models.BooleanField(default=False)
     results_released = models.BooleanField(default=False)
+    # Only while results are released: students see a standings table (rank, name, total).
+    show_standings = models.BooleanField(default=False)
+    # Stored now and respected later: the AI judge (a later task) shows its
+    # feedback to students only when this is on. Nothing is shown yet.
+    show_ai_feedback = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

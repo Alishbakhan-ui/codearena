@@ -14,6 +14,7 @@
       </div>
     </div>
     <div class="ca-page-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'exam_results' exam.pk %}"><i class="bi bi-table" aria-hidden="true"></i>Results</a>
       <a class="btn btn-outline-secondary" href="{% url 'exam_edit' exam.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit test</a>
       <form method="post" action="{% url 'exam_publish' exam.pk %}" class="m-0"
             {% if exam.is_published %}onsubmit="return confirm('Unpublish this test? Students can no longer join it, and students in the middle of it can no longer run, submit or save code.');"{% endif %}>

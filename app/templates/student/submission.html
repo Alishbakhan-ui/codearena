@@ -51,6 +51,14 @@
     {% result_strip rows passed=submission.passed_count total=submission.total_count %}
   </section>
 
+  {# The teacher's feedback: only after results are released and the attempt is over (see attempts/views.py). #}
+  {% if show_feedback %}
+    <section class="ca-section">
+      <div class="ca-section-head"><h2>Feedback from your teacher</h2></div>
+      <div class="ca-feedback">{{ submission.teacher_feedback|linebreaksbr }}</div>
+    </section>
+  {% endif %}
+
   {% if internal_error %}
     <div class="alert alert-secondary" role="alert">
       <i class="ca-alert-icon bi bi-hdd-network" aria-hidden="true"></i>

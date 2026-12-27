@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Results · {{ exam.title }}{% endblock %}
+
+{% block content %}
+  <a class="ca-back" href="{% url 'exam_detail' exam.pk %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ exam.title }}</a>
+  <div class="ca-page-head mb-3">
+    <div class="ca-min-0">
+      <h1 class="ca-page-title">Results</h1>
+      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        {% if exam.results_released %}
+          <span class="ca-badge ca-badge-success"><i class="bi bi-eye" aria-hidden="true"></i>Released to students</span>
+        {% else %}
+          <span class="ca-badge ca-badge-muted"><i class="bi bi-eye-slash" aria-hidden="true"></i>Not released</span>
+        {% endif %}
+        <span class="small text-muted">
+          {{ exam.get_counted_submission_display }} counts
+          {% if exam.wrong_attempt_penalty %} · {{ exam.wrong_attempt_penalty }}% of the marks off per wrong attempt{% endif %}
+        </span>
+      </div>
+    </div>
+    <div class="ca-page-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'exam_results_csv' exam.pk %}"><i class="bi bi-download" aria-hidden="true"></i>Download CSV</a>
+      <form method="post" action="{% url 'exam_results_release' exam.pk %}" class="m-0"
+            {% if exam.results_released %}onsubmit="return confirm('Hide the results? Students will no longer see their marks, feedback or standings.');"
+            {% else %}onsubmit="return confirm('Release the results? Every student who started this test will see their marks and your feedback, and gets one results email (never twice).');"{% endif %}>
+        {% csrf_token %}
+        {% if exam.results_released %}
+          <input type="hidden" name="action" value="hide">
+          <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-eye-slash" aria-hidden="true"></i>Hide results</button>
+        {% else %}
+          <input type="hidden" name="action" value="release">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-send-check" aria-hidden="true"></i>Release results</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  {# ---------- Stats strip ---------- #}
+  <div class="ca-stats">
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ stats.joined }}</div>
+      <div class="ca-stat-label">Students joined</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ stats.started }}</div>
+      <div class="ca-stat-label">Started</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ stats.finished }}</div>
+      <div class="ca-stat-label">Finished</div>
+    </div>
+    <div class="ca-stat">
+      {% if stats.average is not None %}
+        <div class="ca-stat-num">{{ stats.average|floatformat:"-2" }}<small> / {{ stats.out_of }}</small></div>
+      {% else %}
+        <div class="ca-stat-num">–</div>
+      {% endif %}
+      <div class="ca-stat-label">Average score</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num{% if stats.flagged %} text-danger{% endif %}">{{ stats.flagged }}</div>
+      <div class="ca-stat-label"><a href="?flagged=1{% if sort != 'name' %}&amp;sort={{ sort }}{% endif %}">Flagged attempts</a></div>
+    </div>
+  </div>
+
+  {# ---------- What students see ---------- #}
+  <section class="ca-section">
+    <div class="ca-section-head"><h2>What students see</h2><span class="ca-section-sub">Only while the results are released</span></div>
+    <ul class="ca-list">
+      <li>
+        <div class="ca-min-0">
+          <span class="fw-semibold">Show standings to students</span>
+          <div class="small text-muted">A table with rank, name and total of everyone who started the test.</div>
+        </div>
+        <form method="post" action="{% url 'exam_results_settings' exam.pk %}" class="m-0 d-flex align-items-center gap-2">
+          {% csrf_token %}
+          <input type="hidden" name="setting" value="standings">
+          {% if exam.show_standings %}
+            <span class="ca-badge ca-badge-success">On</span>
+            <input type="hidden" name="value" value="off">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn off<span class="visually-hidden"> standings</span></button>
+          {% else %}
+            <span class="ca-badge ca-badge-muted">Off</span>
+            <input type="hidden" name="value" value="on">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn on<span class="visually-hidden"> standings</span></button>
+          {% endif %}
+        </form>
+      </li>
+      <li>
+        <div class="ca-min-0">
+          <span class="fw-semibold">Show AI feedback to students</span>
+          <div class="small text-muted">The AI judge comes later. This setting is saved now and respected then.</div>
+        </div>
+        <form method="post" action="{% url 'exam_results_settings' exam.pk %}" class="m-0 d-flex align-items-center gap-2">
+          {% csrf_token %}
+          <input type="hidden" name="setting" value="ai_feedback">
+          {% if exam.show_ai_feedback %}
+            <span class="ca-badge ca-badge-success">On</span>
+            <input type="hidden" name="value" value="off">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn off<span class="visually-hidden"> AI feedback</span></button>
+          {% else %}
+            <span class="ca-badge ca-badge-muted">Off</span>
+            <input type="hidden" name="value" value="on">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn on<span class="visually-hidden"> AI feedback</span></button>
+          {% endif %}
+        </form>
+      </li>
+    </ul>
+  </section>
+
+  {# ---------- Tabs ---------- #}
+  <ul class="nav ca-tabs" role="tablist" data-ca-tabs>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="tab-results" type="button" role="tab" data-bs-toggle="tab"
+              data-bs-target="#results" aria-controls="results" aria-selected="true">
+        <i class="bi bi-table" aria-hidden="true"></i>Results
+        <span class="ca-tab-count">{{ stats.joined }}</span>
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-analytics" type="button" role="tab" data-bs-toggle="tab"
+              data-bs-target="#analytics" aria-controls="analytics" aria-selected="false">
+        <i class="bi bi-bar-chart" aria-hidden="true"></i>Analytics
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    {# ================= Results ================= #}
+    <div class="tab-pane active" id="results" role="tabpanel" aria-labelledby="tab-results" tabindex="0">
+      <section class="ca-section">
+        <nav class="ca-pills ca-filter-row" aria-label="Sort and filter students">
+          <a class="ca-pill {% if sort == 'name' %}active{% endif %}" href="?sort=name{% if flagged_only %}&amp;flagged=1{% endif %}"
+             {% if sort == 'name' %}aria-current="page"{% endif %}><i class="bi bi-sort-alpha-down" aria-hidden="true"></i>Sort by name</a>
+          <a class="ca-pill {% if sort == 'total' %}active{% endif %}" href="?sort=total{% if flagged_only %}&amp;flagged=1{% endif %}"
+             {% if sort == 'total' %}aria-current="page"{% endif %}><i class="bi bi-sort-numeric-down-alt" aria-hidden="true"></i>Sort by total</a>
+          {% if flagged_only %}
+            <a class="ca-pill active" href="?sort={{ sort }}" aria-current="page"><i class="bi bi-flag-fill" aria-hidden="true"></i>Flagged only <span class="ca-pill-count">{{ stats.flagged }}</span><span class="visually-hidden"> (show everyone)</span></a>
+          {% else %}
+            <a class="ca-pill" href="?sort={{ sort }}&amp;flagged=1"><i class="bi bi-flag" aria-hidden="true"></i>Flagged only <span class="ca-pill-count">{{ stats.flagged }}</span></a>
+          {% endif %}
+        </nav>
+
+        {% if rows %}
+          <div class="table-responsive ca-table-wrap">
+            <table class="table ca-table ca-results-grid align-middle">
+              <thead>
+                <tr>
+                  <th scope="col" class="ca-grid-name">Student</th>
+                  {% for entry in entries %}
+                    <th scope="col" class="text-end" title="{{ entry.problem.title }}">
+                      <span class="d-block">{{ forloop.counter }}. {{ entry.problem.title|truncatechars:22 }}</span>
+                      <span class="small text-muted ca-num fw-normal">/ {{ entry.problem.marks }}</span>
+                    </th>
+                  {% endfor %}
+                  <th scope="col" class="text-end">Total</th>
+                  <th scope="col" class="text-end">Tab switches</th>
+                  <th scope="col">Flag</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in rows %}
+                  <tr>
+                    <th scope="row" class="ca-grid-name fw-normal">
+                      <a class="ca-grid-person" href="{% url 'exam_attempt_detail' exam.pk row.attempt.pk %}">
+                        {% include "includes/person.html" with person=row.student sub=row.student.email %}
+                      </a>
+                    </th>
+                    {% for cell in row.result.problems %}
+                      <td class="text-end">{% include "problems/includes/score_cell.html" %}</td>
+                    {% endfor %}
+                    <td class="text-end ca-nowrap">
+                      <span class="ca-num fw-semibold">{{ row.result.total|floatformat:"-2" }}</span><span class="small text-muted"> / {{ row.result.out_of }}</span>
+                    </td>
+                    <td class="text-end ca-num">{{ row.attempt.tab_switch_count }}</td>
+                    <td>{% include "problems/includes/flag_badge.html" with attempt=row.attempt %}</td>
+                    <td><span class="ca-badge {{ row.status_badge }}">{{ row.status_label }}</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="small text-muted mt-2 mb-0">A score links to the submission that counts. <span class="ca-badge ca-badge-warn ca-badge-sm">edited</span> = set by a teacher; open the student to see the computed score and the reason.</p>
+        {% elif flagged_only %}
+          {% include "includes/empty_state.html" with icon="flag" text="No flagged attempts." %}
+        {% else %}
+          {% include "includes/empty_state.html" with icon="people" text="No students have joined this test yet." %}
+        {% endif %}
+      </section>
+
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Rejudge</h2><span class="ca-section-sub">Same code, same language. Submissions that are being judged right now are skipped.</span></div>
+        {% if rejudge_items %}
+          <ul class="ca-list">
+            {% for item in rejudge_items %}
+              <li>
+                <div class="ca-min-0">
+                  <span class="fw-semibold">{{ forloop.counter }}. {{ item.problem.title }}</span>
+                  <div class="small text-muted ca-num">{{ item.submits }} submission{{ item.submits|pluralize }}</div>
+                </div>
+                <form method="post" action="{% url 'exam_rejudge_problem' exam.pk item.problem.pk %}" class="m-0"
+                      onsubmit="return confirm('Rejudge all submissions for this problem? Scores can change. The earlier results are kept in the history of each submission.');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary" {% if not item.submits %}disabled{% endif %}>
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i>Rejudge all<span class="visually-hidden"> submissions for {{ item.problem.title }}</span>
+                  </button>
+                </form>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% include "includes/empty_state.html" with icon="journal-code" text="This test has no problems." %}
+        {% endif %}
+      </section>
+    </div>
+
+    {# ================= Analytics ================= #}
+    <div class="tab-pane" id="analytics" role="tabpanel" aria-labelledby="tab-analytics" tabindex="0">
+      {% if analytics.started %}
+        <div class="ca-stats">
+          <div class="ca-stat">
+            <div class="ca-stat-num">{{ analytics.average|floatformat:"-2" }}<small> / {{ analytics.out_of }}</small></div>
+            <div class="ca-stat-label">Average score{% if analytics.average_percent is not None %} ({{ analytics.average_percent }}%){% endif %}</div>
+          </div>
+          <div class="ca-stat">
+            <div class="ca-stat-num">{% if analytics.acceptance is not None %}{{ analytics.acceptance }}<small>%</small>{% else %}–{% endif %}</div>
+            <div class="ca-stat-label">Acceptance rate: <span class="ca-num">{{ analytics.pairs_accepted }}</span> of <span class="ca-num">{{ analytics.pairs_submitted }}</span> attempted problems solved</div>
+          </div>
+          <div class="ca-stat">
+            <div class="ca-stat-num">{{ analytics.started }}</div>
+            <div class="ca-stat-label">Students counted (started the test)</div>
+          </div>
+        </div>
+
+        <section class="ca-section">
+          <div class="ca-section-head"><h2>Score distribution</h2><span class="ca-section-sub">Students per band of 10% of the total marks</span></div>
+          <ul class="ca-bars">
+            {% for band in analytics.bands %}
+              <li class="ca-bar-row">
+                <span class="ca-bar-label ca-num">{{ band.label }}</span>
+                <span class="ca-bar-track" aria-hidden="true"><span class="ca-bar-fill" style="width: {{ band.width }}%"></span></span>
+                <span class="ca-bar-count ca-num">{{ band.count }}<span class="visually-hidden"> student{{ band.count|pluralize }}</span></span>
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+
+        <section class="ca-section">
+          <div class="ca-section-head"><h2>Per problem</h2></div>
+          <div class="table-responsive ca-table-wrap">
+            <table class="table ca-table align-middle">
+              <thead>
+                <tr>
+                  <th scope="col">Problem</th>
+                  <th scope="col" class="text-end">Attempts</th>
+                  <th scope="col" class="text-end">Acceptance</th>
+                  <th scope="col" class="text-end">Average score</th>
+                  <th scope="col">Most common verdicts</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for item in analytics.problems %}
+                  <tr>
+                    <td class="fw-semibold">{{ forloop.counter }}. {{ item.problem.title }}</td>
+                    <td class="text-end ca-num">{{ item.attempts }}</td>
+                    <td class="text-end ca-nowrap">
+                      {% if item.acceptance is not None %}<span class="ca-num fw-semibold">{{ item.acceptance }}%</span>{% else %}<span class="text-muted">–</span>{% endif %}
+                      <div class="small text-muted"><span class="ca-num">{{ item.students_accepted }}</span> of <span class="ca-num">{{ item.students_submitted }}</span> students</div>
+                    </td>
+                    <td class="text-end ca-nowrap"><span class="ca-num">{{ item.average|floatformat:"-2" }}</span><span class="small text-muted"> / {{ item.problem.marks }}</span></td>
+                    <td>
+                      {% if item.verdicts %}
+                        <span class="d-inline-flex flex-wrap gap-2">
+                          {% for verdict, count in item.verdicts %}
+                            <span class="ca-nowrap">{% include "judge/includes/verdict_badge.html" with verdict=verdict verdict_status=None %} <span class="ca-num small">×{{ count }}</span></span>
+                          {% endfor %}
+                        </span>
+                      {% else %}
+                        <span class="text-muted">–</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="small text-muted mt-2 mb-0">Attempts = all Submits. Acceptance = students with an Accepted Submit, of the students who submitted. Average score = over everyone who started.</p>
+        </section>
+      {% else %}
+        {% include "includes/empty_state.html" with icon="bar-chart" text="No student has started this test yet." %}
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

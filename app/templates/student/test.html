@@ -112,7 +112,7 @@
         <div class="table-responsive ca-table-wrap">
           <table class="table ca-table align-middle">
             <thead>
-              <tr><th>#</th><th>Problem</th><th>Difficulty</th><th class="text-end">Marks</th><th>Your best</th><th class="text-end">Submissions</th><th class="text-end"></th></tr>
+              <tr><th>#</th><th>Problem</th><th>Difficulty</th><th class="text-end">Marks</th>{% if released %}<th class="text-end">Score</th>{% endif %}<th>Your best</th><th class="text-end">Submissions</th><th class="text-end"></th></tr>
             </thead>
             <tbody>
               {% for row in rows %}
@@ -121,6 +121,9 @@
                   <td><a class="ca-row-anchor" href="{% url 'student_solve' exam.pk row.problem.pk %}">{{ row.problem.title }}</a></td>
                   <td>{% include "problems/includes/difficulty_pill.html" with problem=row.problem %}</td>
                   <td class="text-end ca-num">{{ row.problem.marks }}</td>
+                  {% if released %}
+                    <td class="text-end ca-nowrap"><span class="ca-num fw-semibold">{{ row.result.final|floatformat:"-2" }}</span><span class="small text-muted"> / {{ row.problem.marks }}</span></td>
+                  {% endif %}
                   <td class="ca-nowrap">
                     {% if row.best %}
                       {% include "judge/includes/verdict_badge.html" with verdict=row.best.verdict verdict_status=row.best.status student_view=True %}
@@ -145,6 +148,47 @@
         {% include "includes/empty_state.html" with icon="journal-code" text="This test has no problems." %}
       {% endif %}
     </section>
+
+    {# ---------- Released results: the teacher's feedback and the standings ---------- #}
+    {% if released %}
+      {% if attempt.teacher_comment or feedback_submissions %}
+        <section class="ca-section">
+          <div class="ca-section-head"><h2>Feedback from your teacher</h2></div>
+          {% if attempt.teacher_comment %}
+            <div class="ca-feedback mb-3">{{ attempt.teacher_comment|linebreaksbr }}</div>
+          {% endif %}
+          {% for submission in feedback_submissions %}
+            <div class="mb-3">
+              <div class="small text-muted mb-1">
+                {{ submission.problem.title }} ·
+                <a class="ca-num" href="{% url 'student_submission' submission.pk %}">{% if submission.kind == "run" %}Run{% else %}Submission{% endif %} #{{ submission.pk }}</a>
+              </div>
+              <div class="ca-feedback">{{ submission.teacher_feedback|linebreaksbr }}</div>
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      {% if standings %}
+        <section class="ca-section">
+          <div class="ca-section-head"><h2>Standings</h2><span class="ca-section-sub">{{ standings|length }} student{{ standings|length|pluralize }}</span></div>
+          <div class="table-responsive ca-table-wrap">
+            <table class="table ca-table align-middle">
+              <thead><tr><th scope="col" class="text-end">Rank</th><th scope="col">Name</th><th scope="col" class="text-end">Total</th></tr></thead>
+              <tbody>
+                {% for row in standings %}
+                  <tr{% if row.attempt_id == attempt.pk %} class="ca-row-self" aria-current="true"{% endif %}>
+                    <td class="text-end ca-num">{{ row.rank }}</td>
+                    <td>{% include "includes/person.html" with person=row.student sub=None %}{% if row.attempt_id == attempt.pk %} <span class="ca-badge ca-badge-accent ca-badge-sm">You</span>{% endif %}</td>
+                    <td class="text-end ca-nowrap"><span class="ca-num fw-semibold">{{ row.total|floatformat:"-2" }}</span><span class="small text-muted"> / {{ row.out_of }}</span></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      {% endif %}
+    {% endif %}
   {% endif %}
 {% endblock %}
 

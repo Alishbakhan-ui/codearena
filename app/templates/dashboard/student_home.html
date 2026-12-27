@@ -75,6 +75,17 @@
                 <div class="ca-min-0">
                   <a class="fw-semibold" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
                   <div class="small text-muted">Ended <span class="ca-num">{{ attempt.submitted_at|default:attempt.deadline|date:"Y-m-d H:i" }}</span></div>
+                  {% if attempt.result %}
+                    <div class="small text-muted mt-1">
+                      {% for problem in attempt.result.problems %}<span class="ca-nowrap">{{ forloop.counter }}. {{ problem.problem.title|truncatechars:24 }}: <span class="ca-num">{{ problem.final|floatformat:"-2" }}/{{ problem.marks }}</span></span>{% if not forloop.last %} · {% endif %}{% endfor %}
+                    </div>
+                    {% if attempt.teacher_comment %}
+                      <div class="ca-feedback ca-feedback-sm mt-2">{{ attempt.teacher_comment|truncatechars:200|linebreaksbr }}</div>
+                    {% endif %}
+                    {% if attempt.feedback_count %}
+                      <a class="small" href="{% url 'student_test' attempt.exam_id %}"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ attempt.feedback_count }} comment{{ attempt.feedback_count|pluralize }} on your code</a>
+                    {% endif %}
+                  {% endif %}
                 </div>
                 <div class="text-end">{% include "student/includes/result_cell.html" %}</div>
               </li>

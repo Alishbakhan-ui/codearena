@@ -21,6 +21,10 @@ FLAG_AFTER_TAB_SWITCHES = 3
 class ExamAttempt(models.Model):
     """One student's attempt at one test (one per student per test)."""
 
+    class FlagDecision(models.TextChoices):
+        KEPT = "kept", "Flag kept"
+        CLEARED = "cleared", "Flag cleared"
+
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -34,6 +38,19 @@ class ExamAttempt(models.Model):
     tab_switch_count = models.PositiveIntegerField(default=0)
     flagged_for_review = models.BooleanField(default=False)
     submitted_at = models.DateTimeField(null=True, blank=True)  # Set when the student finishes early.
+
+    # --- Teacher side (task 5B) ---
+    # Overall comment on the attempt. Students see it only after results are released.
+    teacher_comment = models.TextField(blank=True)
+    # The teacher's review of a flag. Nothing happens to the student automatically.
+    flag_decision = models.CharField(max_length=10, choices=FlagDecision.choices, blank=True)
+    flag_note = models.CharField(max_length=500, blank=True)
+    flag_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    flag_reviewed_at = models.DateTimeField(null=True, blank=True)
+    # When the results email was queued. Set once, so releasing again never emails twice.
+    results_emailed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-joined_at"]
@@ -129,3 +146,38 @@ class CodeDraft(models.Model):
 
     def __str__(self):
         return f"Draft of {self.student} – {self.problem} ({self.get_language_display()})"
+
+
+class ScoreOverride(models.Model):
+    """
+    A teacher's manual score for one problem of one attempt (see attempts/grading.py).
+
+    Rows are never deleted: the newest one without removed_at counts, and
+    "Remove override" sets removed_at, so the history and the original score
+    always stay visible.
+    """
+
+    attempt = models.ForeignKey(ExamAttempt, on_delete=models.CASCADE, related_name="score_overrides")
+    problem = models.ForeignKey("problems.Problem", on_delete=models.CASCADE, related_name="score_overrides")
+    original_score = models.FloatField()  # The computed score when the override was made.
+    new_score = models.FloatField()
+    reason = models.TextField()
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="score_overrides_made",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Override {self.original_score} -> {self.new_score} ({self.attempt}, {self.problem})"
+
+    @property
+    def is_active(self):
+        return self.removed_at is None
