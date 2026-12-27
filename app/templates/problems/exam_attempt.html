@@ -31,6 +31,10 @@
       <div class="ca-stat-label"><a href="#tab-switches">Tab switches</a></div>
     </div>
     <div class="ca-stat">
+      <div class="ca-stat-num">{{ event_counts.paste_attempt }}<small> · {{ event_counts.fullscreen_exit }}</small></div>
+      <div class="ca-stat-label"><a href="#tab-switches">Paste attempts · fullscreen exits</a></div>
+    </div>
+    <div class="ca-stat">
       <div class="ca-stat-num">{{ sections|length }}</div>
       <div class="ca-stat-label">Problems</div>
     </div>
@@ -60,6 +64,7 @@
                       <tr class="ca-row-link">
                         <td><a class="ca-row-anchor ca-num" href="{% url 'teacher_submission_detail' submission.pk %}">#{{ submission.pk }}</a></td>
                         <td>{% if submission.kind == "run" %}Run{% else %}Submit{% endif %}
+                          {% if submission.auto_submitted %}{% include "judge/includes/auto_tag.html" %}{% endif %}
                           {% if submission.teacher_feedback %}<i class="bi bi-chat-left-text ms-1" title="Has feedback" aria-label="Has feedback"></i>{% endif %}</td>
                         <td>{{ submission.get_language_display }}</td>
                         <td>{% include "judge/includes/verdict_badge.html" with verdict=submission.verdict verdict_status=submission.status %}</td>
@@ -134,19 +139,28 @@
       </section>
 
       <section class="ca-section" id="tab-switches">
-        <div class="ca-section-head"><h2>Tab switches</h2><span class="ca-section-sub ca-num">{{ attempt.tab_switch_count }}</span></div>
+        <div class="ca-section-head"><h2>Integrity events</h2><span class="ca-section-sub ca-num">{{ tab_switches|length }}</span></div>
+        <dl class="ca-facts mb-3">
+          <div><dt>Tab switches</dt><dd class="ca-num">{{ event_counts.tab_switch }}</dd></div>
+          <div><dt>Paste attempts</dt><dd class="ca-num">{{ event_counts.paste_attempt }}</dd></div>
+          <div><dt>Fullscreen exits</dt><dd class="ca-num">{{ event_counts.fullscreen_exit }}</dd></div>
+        </dl>
         {% if tab_switches %}
           <ul class="ca-list">
             {% for event in tab_switches %}
               <li>
                 <span class="ca-num">{{ event.created_at|date:"Y-m-d H:i:s" }}</span>
-                <span class="small text-muted">{{ event.get_kind_display }}</span>
+                <span class="small">
+                  <span class="ca-badge ca-badge-sm {% if event.event_type == 'tab_switch' %}ca-badge-muted{% elif event.event_type == 'paste_attempt' %}ca-badge-info{% else %}ca-badge-ink{% endif %}">{{ event.get_event_type_display }}</span>
+                  {% if event.event_type == "tab_switch" and event.kind %}<span class="text-muted ms-1">{{ event.get_kind_display }}</span>{% endif %}
+                </span>
               </li>
             {% endfor %}
           </ul>
         {% else %}
-          {% include "includes/empty_state.html" with icon="window-stack" text="No tab switches." %}
+          {% include "includes/empty_state.html" with icon="window-stack" text="No integrity events." %}
         {% endif %}
+        <p class="small text-muted mt-2 mb-0">Only tab switches count toward the flag (3 or more). Nothing happens to the student automatically.</p>
       </section>
     </div>
   </div>

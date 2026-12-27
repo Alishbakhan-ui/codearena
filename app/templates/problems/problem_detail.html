@@ -6,6 +6,7 @@
 {% block head %}
   {# Reload every 3 seconds while the reference check runs in the background (the URL hash keeps the open tab). #}
   {% if reference_check_running %}<meta http-equiv="refresh" content="3">{% endif %}
+  {% include "includes/codemirror_head.html" %}
 {% endblock %}
 
 {% block content %}
@@ -367,7 +368,9 @@
 
         <section class="ca-split-right" aria-label="Try code">
           {# The language choice is remembered in the browser (static/js/codearena.js). #}
+          {# data-ca-try-editor: static/js/editor.js turns the code box into the CodeMirror editor (plain textarea if it cannot load). #}
           <form method="post" action="{% url 'try_code' problem.pk %}" novalidate class="ca-bench"
+                data-ca-try-editor
                 data-ca-remember-language="{% if try_form.is_bound %}keep{% else %}restore{% endif %}">
             {% csrf_token %}
             <div class="ca-bench-bar">
@@ -444,3 +447,5 @@
     </div>
   </div>
 {% endblock %}
+
+{% block scripts %}{% include "includes/codemirror_scripts.html" %}{% endblock %}

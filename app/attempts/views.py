@@ -27,18 +27,20 @@ from judge.services import RunRateLimited, SubmissionRefused
 from problems.constants import LANGUAGES
 from problems.models import ExamProblem
 
+from .autosubmit import FinalSubmitRefused, final_submit
 from .forms import DraftForm, JoinForm, StudentCodeForm
 from .grading import attempt_result, exam_results, standings
-from .models import ExamAttempt
+from .models import ExamAttempt, TabSwitchEvent
 from .results import is_internal_error, student_result_rows, submission_status_data
 from .services import (
     AttemptClosed,
+    InvalidEventType,
     JoinRefused,
     attempt_marks,
     best_submissions,
     finish_attempt,
     join_exam,
-    record_tab_switch,
+    record_integrity_event,
     save_draft,
     start_attempt,
     submissions_used,
@@ -189,8 +191,10 @@ def _released_results(attempt, rows):
 @require_POST
 def start(request, exam_pk):
     attempt = _get_attempt(request, exam_pk)
+    # The integrity notice checkbox (student/test.html). Without it the server refuses to start.
+    accepted = request.POST.get("accept_rules") in ("1", "on", "yes", "true")
     try:
-        start_attempt(attempt)
+        start_attempt(attempt, accepted_rules=accepted)
     except JoinRefused as error:
         messages.error(request, str(error))
     return redirect("student_test", exam_pk=exam_pk)
@@ -205,13 +209,32 @@ def finish(request, exam_pk):
     return redirect("student_test", exam_pk=exam_pk)
 
 
+# The "kind" sent by student.js -> (event type, how a tab switch was noticed).
+# "hidden" / "blur" are the tab switch kinds the page has always sent.
+INTEGRITY_KINDS = {
+    TabSwitchEvent.Kind.HIDDEN: (TabSwitchEvent.EventType.TAB_SWITCH, TabSwitchEvent.Kind.HIDDEN),
+    TabSwitchEvent.Kind.BLUR: (TabSwitchEvent.EventType.TAB_SWITCH, TabSwitchEvent.Kind.BLUR),
+    TabSwitchEvent.EventType.TAB_SWITCH: (TabSwitchEvent.EventType.TAB_SWITCH, TabSwitchEvent.Kind.HIDDEN),
+    TabSwitchEvent.EventType.PASTE_ATTEMPT: (TabSwitchEvent.EventType.PASTE_ATTEMPT, ""),
+    TabSwitchEvent.EventType.FULLSCREEN_EXIT: (TabSwitchEvent.EventType.FULLSCREEN_EXIT, ""),
+}
+
+
 @student_only
 @require_POST
 def tab_switch(request, exam_pk):
+    """Integrity events (JSON): tab switches, blocked paste attempts, fullscreen exits."""
     attempt = _get_attempt(request, exam_pk)
+    kind = request.POST.get("kind", "")
+    if kind not in INTEGRITY_KINDS:
+        return _json_error("Unknown event kind.", 400)
     if not attempt.is_running():
         return _json_error("This test is not running.", 409)
-    attempt = record_tab_switch(attempt, request.POST.get("kind", ""))
+    event_type, detail = INTEGRITY_KINDS[kind]
+    try:
+        attempt = record_integrity_event(attempt, event_type, detail)
+    except InvalidEventType:
+        return _json_error("Unknown event kind.", 400)
     return JsonResponse({"count": attempt.tab_switch_count, "flagged": attempt.flagged_for_review})
 
 
@@ -301,6 +324,31 @@ def submit(request, exam_pk, problem_pk):
         "used": submissions_used(attempt, problem),
         "max": attempt.exam.max_submissions_per_problem,
     }, status=201)
+
+
+@student_only
+@require_POST
+def final_submit_view(request, exam_pk, problem_pk):
+    """
+    The solve page's ONE final submit when the countdown reaches 0:00 (JSON).
+    Any code in the request is IGNORED: the server submits the latest draft
+    saved before the end (attempts/autosubmit.py). Accepted only right after
+    the end. The server auto-submit a few seconds later is the real guarantee.
+    """
+    attempt = _get_attempt(request, exam_pk)
+    problem = _get_entry(attempt, problem_pk).problem
+    try:
+        submission, message = final_submit(attempt, problem)
+    except FinalSubmitRefused as error:
+        return _json_error(str(error), 409)
+    data = {"submitted": submission is not None, "message": message}
+    if submission is not None:
+        data.update({
+            "id": submission.pk,
+            "status_url": reverse("student_submission_status", args=[submission.pk]),
+            "used": submissions_used(attempt, problem),
+        })
+    return JsonResponse(data, status=201 if submission is not None else 200)
 
 
 @student_only

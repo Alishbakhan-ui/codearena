@@ -32,6 +32,8 @@ urlpatterns = [
     path("student/tests/<int:exam_pk>/problems/<int:problem_pk>/submit/", views.submit, name="student_solve_submit"),
     path("student/tests/<int:exam_pk>/problems/<int:problem_pk>/draft/", views.draft_save,
          name="student_solve_draft"),
+    path("student/tests/<int:exam_pk>/problems/<int:problem_pk>/final-submit/", views.final_submit_view,
+         name="student_solve_final_submit"),
     path("student/submissions/<int:pk>/", views.submission_page, name="student_submission"),
     path("student/submissions/<int:pk>/status/", views.submission_status, name="student_submission_status"),
 ]

@@ -1,0 +1,16 @@
+{% autoescape off %}Hello {{ student.display_name }},
+
+Reminder: the test "{{ exam.title }}" opens in about {{ minutes }} minutes.
+
+Opens: {{ opens }} (Pakistan time, Asia/Karachi)
+Closes: {{ closes }} (Pakistan time, Asia/Karachi)
+Duration: {{ duration }} minutes, counted from the moment you press Start
+{% if access_code %}Access code: {{ access_code }}
+{% else %}Access code and password: your teacher gives them to you.
+{% endif %}
+Join or open the test here (log in first):
+
+{{ join_link }}
+
+– The CodeArena team
+{% endautoescape %}

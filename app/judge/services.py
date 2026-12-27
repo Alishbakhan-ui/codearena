@@ -27,11 +27,12 @@ class RunRateLimited(SubmissionRefused):
         super().__init__(too_many_runs_message(retry_after))
 
 
-def create_submission(user, problem, language, code, kind, custom_input="", exam=None):
+def create_submission(user, problem, language, code, kind, custom_input="", exam=None, auto_submitted=False):
     """
     Save a new submission and put it in the judging queue.
     Only one submission per user per problem may be queued or running.
     Runs are rate limited per user (RunRateLimited); Submit is not.
+    auto_submitted: made by the auto-submit when a test's time ran out (attempts/autosubmit.py).
     """
     if language not in Language.values:
         raise SubmissionRefused("Unknown language.")
@@ -64,6 +65,7 @@ def create_submission(user, problem, language, code, kind, custom_input="", exam
             code=code,
             kind=kind,
             custom_input=custom_input if kind == Submission.Kind.RUN else "",
+            auto_submitted=bool(auto_submitted),
         )
         # Queue it only after the transaction is saved, so the worker can find it.
         transaction.on_commit(lambda: queue_submission(submission.pk))

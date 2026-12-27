@@ -5,6 +5,8 @@
 
 {% block content_class %}ca-content-wide{% endblock %}
 
+{% block head %}{% include "includes/codemirror_head.html" %}{% endblock %}
+
 {# The countdown sits in the top bar on test pages. #}
 {% block topbar_extra %}
   {% if state == "running" %}
@@ -92,6 +94,8 @@
         <i class="ca-alert-icon bi bi-hourglass-bottom" aria-hidden="true"></i>
         <div class="ca-alert-text">
           <strong>{% if attempt.submitted_at %}You finished this test.{% else %}Time is up.{% endif %}</strong> Run, Submit and autosave are closed. Your submissions are kept.
+          {# Filled by student.js after the final submit at 0:00. #}
+          <span class="d-block fw-semibold mt-1" data-ca-time-up-note aria-live="polite">{% if attempt.auto_submitted_at %}Your last saved code was submitted automatically.{% endif %}</span>
           {% if state == "running" and not exam.is_published %}(Your teacher unpublished this test.){% endif %}
         </div>
       </div>
@@ -100,6 +104,7 @@
            data-ca-solve
            data-submit-url="{% url 'student_solve_submit' exam.pk problem.pk %}"
            data-draft-url="{% url 'student_solve_draft' exam.pk problem.pk %}"
+           data-final-url="{% url 'student_solve_final_submit' exam.pk problem.pk %}"
            data-storage-key="codearena-draft:{{ attempt.pk }}:{{ problem.pk }}"
            data-can-work="{% if can_work %}1{% else %}0{% endif %}"
            data-latest-url="{% if latest_submission %}{% url 'student_submission_status' latest_submission.pk %}{% endif %}"
@@ -183,4 +188,7 @@
   </div>
 {% endblock %}
 
-{% block scripts %}<script src="{% static 'js/student.js' %}"></script>{% endblock %}
+{% block scripts %}
+  {% include "includes/codemirror_scripts.html" %}
+  <script src="{% static 'js/student.js' %}"></script>
+{% endblock %}

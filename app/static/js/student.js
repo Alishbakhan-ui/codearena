@@ -3,9 +3,12 @@
   (Loaded after codearena.js, only on these pages.)
 
   1. Countdown timers (display only: the server enforces every deadline).
-  2. Exam integrity: report tab switches, show the warning bar.
-  3. Solve page: code editor (Tab key, paste blocked), language switch,
-     autosave, Run / Submit and the results panel.
+  2. Exam integrity: report tab switches, blocked paste attempts and leaving
+     fullscreen; the warning bars and the optional fullscreen mode.
+  3. Solve page: code editor (static/js/editor.js: CodeMirror, or the plain
+     textarea if it could not load; Tab key, paste blocked), language switch,
+     autosave, Run / Submit, the results panel, and the one final submit
+     when the time runs out.
 
   Program output and test data are put into the page with textContent only,
   never innerHTML. Every POST sends the CSRF token in the X-CSRFToken header.
@@ -181,6 +184,7 @@
     var leavingPage = false;
     var away = false;
     var lastReport = 0;
+    var lastPasteReport = 0;
 
     function showCount() { countText.textContent = String(count); }
 
@@ -202,6 +206,14 @@
       }).catch(function () { /* Offline: the count shown stays the local one. */ });
     }
 
+    // Paste attempts and fullscreen exits: stored for the teacher, not counted as tab switches.
+    function recordEvent(kind) {
+      if (!active) return;
+      post(url, { kind: kind }, token, true).then(function (result) {
+        if (result.status === 409) active = false;
+      }).catch(function () { /* Offline: not recorded. */ });
+    }
+
     function cameBack() {
       if (!away || !active) return;
       away = false;
@@ -217,12 +229,116 @@
     window.addEventListener("focus", cameBack);
 
     // Going to another page of the test (or reloading) hides this page too.
-    // pagehide fires before that visibilitychange, so it is not counted.
+    // beforeunload / pagehide fire before that, so it is not counted.
+    window.addEventListener("beforeunload", function () {
+      leavingPage = true;
+      // If the page did not unload after all (cancelled navigation), report again.
+      window.setTimeout(function () { leavingPage = false; }, 5000);
+    });
     window.addEventListener("pagehide", function () { leavingPage = true; });
     window.addEventListener("pageshow", function () { leavingPage = false; });
 
     closeButton.addEventListener("click", function () { bar.hidden = true; });
     document.addEventListener("ca:countdown-end", function () { active = false; });
+
+    // Blocked paste / drop in the editor (solve page): at most one event per 2 seconds.
+    document.addEventListener("ca:paste-blocked", function () {
+      var now = Date.now();
+      if (now - lastPasteReport < 2000) return;
+      lastPasteReport = now;
+      recordEvent("paste_attempt");
+    });
+
+    initFullscreen(root, recordEvent, function () { return active && !leavingPage; });
+  }
+
+  /* Optional fullscreen. requestFullscreen() only ever runs on a click. Leaving
+     fullscreen during the attempt is recorded and a bar offers to go back.
+     Going to another page of the test always leaves fullscreen (browsers do
+     that): the next page shows the bar again without recording anything.
+     A browser without fullscreen (or one that refuses it) just works normally. */
+  function initFullscreen(root, recordEvent, canRecord) {
+    var startButtons = document.querySelectorAll("[data-ca-fs-start]");
+    var fsBar = root.querySelector("[data-ca-fs-bar]");
+    var fsText = root.querySelector("[data-ca-fs-text]");
+    var returnButton = root.querySelector("[data-ca-fs-return]");
+    var fsClose = root.querySelector("[data-ca-fs-close]");
+    var docEl = document.documentElement;
+    var request = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+    var enabled = !!request && (document.fullscreenEnabled || document.webkitFullscreenEnabled);
+    var wantKey = "codearena-fullscreen:" + (root.getAttribute("data-attempt") || "");
+    var wasFullscreen = false;
+
+    function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+
+    function wantsFullscreen() {
+      try { return window.sessionStorage.getItem(wantKey) === "1"; } catch (error) { return false; }
+    }
+
+    function setWants(value) {
+      try {
+        if (value) window.sessionStorage.setItem(wantKey, "1");
+        else window.sessionStorage.removeItem(wantKey);
+      } catch (error) { /* Storage blocked: the bar just does not come back on the next page. */ }
+    }
+
+    function showBar(text) {
+      if (!fsBar) return;
+      if (text && fsText) fsText.textContent = text;
+      fsBar.hidden = false;
+    }
+
+    function updateButtons() {
+      for (var i = 0; i < startButtons.length; i++) startButtons[i].hidden = !enabled || isFullscreen();
+    }
+
+    function enter() {
+      var result;
+      try {
+        result = request.call(docEl);
+      } catch (error) {
+        result = null;
+      }
+      setWants(true);
+      if (result && typeof result.then === "function") {
+        result.then(function () {
+          if (fsBar) fsBar.hidden = true;
+        }).catch(function () {
+          setWants(false); // Refused: carry on without fullscreen.
+          updateButtons();
+        });
+      }
+    }
+
+    if (!enabled) return; // Not supported: the buttons stay hidden.
+    updateButtons();
+    for (var b = 0; b < startButtons.length; b++) startButtons[b].addEventListener("click", enter);
+    if (returnButton) returnButton.addEventListener("click", enter);
+    if (fsClose) fsClose.addEventListener("click", function () { fsBar.hidden = true; });
+
+    function onChange() {
+      var now = isFullscreen();
+      if (now) {
+        wasFullscreen = true;
+        if (fsBar) fsBar.hidden = true;
+      } else if (wasFullscreen) {
+        wasFullscreen = false;
+        if (canRecord()) {
+          recordEvent("fullscreen_exit");
+          showBar("You left fullscreen. This is recorded.");
+        }
+      }
+      updateButtons();
+    }
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    document.addEventListener("ca:countdown-end", function () {
+      setWants(false);
+      if (fsBar) fsBar.hidden = true;
+    });
+
+    // Came from another page of the test in fullscreen: offer to go back (nothing is recorded).
+    if (wantsFullscreen() && !isFullscreen()) showBar("Fullscreen ends when you open another page. Go back to fullscreen?");
   }
 
   var integrity = document.querySelector("[data-ca-integrity]");
@@ -230,7 +346,6 @@
 
   /* ---- 3. Solve page -------------------------------------------------- */
 
-  var INDENT = "    "; // Tab inserts 4 spaces.
   var SHORT_LIMIT = 200;
   var FULL_LIMIT = 10000;
 
@@ -373,6 +488,11 @@
     var head = el("div", "ca-result-head");
     var title = el("div", "fw-semibold", (data.kind === "run" ? "Run #" : "Submission #") + data.id);
     title.appendChild(el("span", "text-muted fw-normal small ms-2", data.language_display));
+    if (data.auto_submitted) {
+      var autoTag = el("span", "ca-badge ca-badge-info ca-badge-sm ms-2", "auto-submitted");
+      autoTag.title = "Submitted automatically when the time ran out";
+      title.appendChild(autoTag);
+    }
     head.appendChild(title);
     head.appendChild(verdictBadge(data.verdict, data.status));
     body.appendChild(head);
@@ -458,7 +578,7 @@
 
   function initSolve(root) {
     var data = JSON.parse(document.getElementById("ca-editor-data").textContent);
-    var editor = root.querySelector("[data-ca-editor]");
+    var editorNode = root.querySelector("[data-ca-editor]");
     var select = root.querySelector("[data-ca-language]");
     var status = root.querySelector("[data-ca-save-status]");
     var customInput = root.querySelector("[data-ca-custom-input]");
@@ -477,6 +597,8 @@
     var token = csrfToken(root);
     var submitUrl = root.getAttribute("data-submit-url");
     var draftUrl = root.getAttribute("data-draft-url");
+    var finalUrl = root.getAttribute("data-final-url");
+    var timeUpNote = document.querySelector("[data-ca-time-up-note]");
     var storagePrefix = root.getAttribute("data-storage-key");
     var maxSubmissions = root.getAttribute("data-max");
     var canWork = root.getAttribute("data-can-work") === "1";
@@ -484,6 +606,21 @@
     var languages = {};
     data.languages.forEach(function (language) { languages[language.code] = language; });
     var current = languages[select.value] ? select.value : data.initial;
+
+    // CodeMirror if it loaded, else the plain textarea (static/js/editor.js).
+    // The textarea stays in the page and is kept in sync: codeNow() reads it.
+    var editor = window.CodeArenaEditor.create(editorNode, {
+      language: current,
+      readOnly: !canWork,
+      blockPaste: true,
+      label: "Code",
+      onBlocked: function () { showPasteNote(); }
+    });
+
+    function codeNow() {
+      editor.save();
+      return editorNode.value;
+    }
 
     /* -- Code for a language: server draft, else starter; a newer unsaved browser copy wins. -- */
 
@@ -528,9 +665,13 @@
     var saving = false;
     var saveAgain = false;
     var retryDelay = 5000;
+    var urgent = false; // The last 10 seconds: every change is saved at once (no debounce).
+    var inflight = null; // The save request on its way, if any.
+
+    function wait(normal) { return urgent ? 0 : normal; }
 
     function isDirty() {
-      return Object.keys(unsaved).length > 0 || editor.value !== savedCode[current];
+      return Object.keys(unsaved).length > 0 || editor.getValue() !== savedCode[current];
     }
 
     function setStatus(text, kind) {
@@ -547,7 +688,8 @@
     function save(keepalive) {
       window.clearTimeout(saveTimer);
       if (!canWork) return;
-      if (editor.value !== savedCode[current]) unsaved[current] = editor.value;
+      var text = codeNow();
+      if (text !== savedCode[current]) unsaved[current] = text;
       var language = Object.keys(unsaved)[0];
       if (!language) {
         setStatus("Saved", "ok");
@@ -560,7 +702,7 @@
       var code = unsaved[language];
       saving = true;
       setStatus("Saving...", "pending");
-      post(draftUrl, { language: language, code: code }, token, keepalive).then(function (result) {
+      inflight = post(draftUrl, { language: language, code: code }, token, keepalive).then(function (result) {
         saving = false;
         if (result.ok) {
           savedCode[language] = code;
@@ -570,7 +712,7 @@
           writeLocal(language, code, true);
           retryDelay = 5000;
           status.title = "";
-          if (isDirty()) scheduleSave(saveAgain ? 500 : 1000);
+          if (isDirty()) scheduleSave(wait(saveAgain ? 500 : 1000));
           else setStatus("Saved", "ok");
         } else if (result.data && result.data.time_up) {
           timeUp();
@@ -595,7 +737,8 @@
     function loadLanguage(language) {
       current = language;
       var start = codeFor(language);
-      editor.value = start.code;
+      editor.setLanguage(language);
+      editor.setValue(start.code);
       if (start.restored) {
         unsaved[language] = start.code;
         setStatus("Restored unsaved code from this browser. Saving...", "pending");
@@ -609,19 +752,23 @@
     loadLanguage(current);
     select.value = current;
 
-    editor.addEventListener("input", function () {
+    editor.onChange(function () {
       if (!canWork) return;
-      unsaved[current] = editor.value;
-      writeLocal(current, editor.value, false); // Backup in case the server cannot be reached.
+      var text = codeNow();
+      unsaved[current] = text;
+      writeLocal(current, text, false); // Backup in case the server cannot be reached.
       setStatus("Saving...", "pending");
-      scheduleSave(3000);
+      scheduleSave(wait(3000));
     });
 
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "hidden" && isDirty()) save(true);
     });
     window.addEventListener("pagehide", function () { if (isDirty()) save(true); });
-    document.addEventListener("ca:countdown-soon", function () { if (isDirty()) save(false); });
+    document.addEventListener("ca:countdown-soon", function () {
+      urgent = true;
+      if (isDirty()) save(false);
+    });
 
     /* -- Language switch -- */
 
@@ -632,7 +779,7 @@
     select.addEventListener("change", function () {
       var next = select.value;
       if (next === current || !languages[next]) return;
-      var text = editor.value;
+      var text = codeNow();
       var untouched = normalise(text) === "" || normalise(text) === normalise(languages[current].starter);
       if (!untouched) {
         var ok = safeConfirm(
@@ -654,94 +801,21 @@
       editor.focus();
     });
 
-    /* -- Editor keys: Tab indents (Shift+Tab outdents). Esc, then Tab, leaves the editor. -- */
-
-    var escapePressed = false;
-
-    function replaceRange(from, to, text) {
-      editor.focus();
-      editor.setSelectionRange(from, to);
-      var done = false;
-      try {
-        // Keeps the browser's undo history working.
-        done = text !== "" && document.execCommand && document.execCommand("insertText", false, text);
-      } catch (error) {
-        done = false;
-      }
-      if (!done) {
-        editor.setRangeText(text, from, to, "end");
-        editor.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-    }
-
-    function indent(outdent) {
-      var value = editor.value;
-      var start = editor.selectionStart;
-      var end = editor.selectionEnd;
-      if (!outdent && start === end) {
-        replaceRange(start, end, INDENT);
-        return;
-      }
-      var lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      var blockEnd = end > start && value.charAt(end - 1) === "\n" ? end - 1 : end;
-      var lineEnd = value.indexOf("\n", blockEnd);
-      if (lineEnd === -1) lineEnd = value.length;
-      var lines = value.slice(lineStart, lineEnd).split("\n");
-      var firstRemoved = 0;
-      var changed = lines.map(function (line, index) {
-        if (!outdent) return INDENT + line;
-        var match = line.match(/^( {1,4}|\t)/);
-        if (index === 0 && match) firstRemoved = match[0].length;
-        return match ? line.slice(match[0].length) : line;
-      });
-      var replacement = changed.join("\n");
-      if (replacement === value.slice(lineStart, lineEnd)) return;
-      replaceRange(lineStart, lineEnd, replacement);
-      if (start === end) {
-        var caret = Math.max(lineStart, start - firstRemoved);
-        editor.setSelectionRange(caret, caret);
-      } else {
-        editor.setSelectionRange(lineStart, lineStart + replacement.length);
-      }
-    }
-
-    editor.addEventListener("keydown", function (event) {
-      if (event.key === "Escape") {
-        escapePressed = true;
-        return;
-      }
-      if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey) {
-        escapePressed = false;
-        return;
-      }
-      if (escapePressed || editor.readOnly) {
-        escapePressed = false;
-        return; // Normal Tab: move to the next control.
-      }
-      event.preventDefault();
-      indent(event.shiftKey);
-    });
-
-    /* -- Paste and drop are blocked during the test. --
+    /* -- Paste and drop are blocked during the test (static/js/editor.js does the blocking). --
        This is a DETERRENT, NOT SECURITY: a student can still type code in,
        use the browser's developer tools, or another device. It only makes
        copying code in from elsewhere inconvenient and reminds students that
-       a test is individual work. The server does not rely on it. */
+       a test is individual work. The server does not rely on it. Each blocked
+       attempt is also reported to the teacher (at most one per 2 seconds). */
 
     var pasteTimer = null;
 
-    function blockInsert(event) {
-      event.preventDefault();
+    function showPasteNote() {
       pasteNote.hidden = false;
       window.clearTimeout(pasteTimer);
       pasteTimer = window.setTimeout(function () { pasteNote.hidden = true; }, 3000);
+      emit("ca:paste-blocked", {});
     }
-
-    editor.addEventListener("paste", blockInsert);
-    editor.addEventListener("drop", blockInsert);
-    editor.addEventListener("beforeinput", function (event) {
-      if (event.inputType && /^insertFrom(Paste|Drop|PasteAsQuotation)/.test(event.inputType)) blockInsert(event);
-    });
 
     /* -- Run / Submit and the results panel -- */
 
@@ -820,7 +894,7 @@
       if (isDirty()) save(false);
       post(submitUrl, {
         language: current,
-        code: editor.value,
+        code: codeNow(),
         custom_input: kind === "run" ? customInput.value : "",
         kind: kind
       }, token, false).then(function (result) {
@@ -852,7 +926,7 @@
       if (!canWork) return;
       canWork = false;
       window.clearTimeout(saveTimer);
-      editor.readOnly = true;
+      editor.setReadOnly(true);
       customInput.readOnly = true;
       select.disabled = true;
       runButton.disabled = true;
@@ -862,7 +936,66 @@
       setStatus(lost ? "Time is up: the last changes were not saved" : "Saved", lost ? "error" : "ok");
     }
 
-    document.addEventListener("ca:countdown-end", timeUp);
+    /* -- 0:00: save once more, then ask for ONE final submit of the open problem.
+       The request carries NO code: the server submits the latest draft it
+       saved BEFORE the end (a save that arrives after the end is refused, so
+       code typed after the end is never used). The server's own auto-submit a
+       few seconds later is the real guarantee (also when this page is closed). -- */
+
+    // The last save at 0:00, whatever canWork says. Resolves when every request has an answer.
+    function saveAtEnd() {
+      var text = codeNow();
+      if (text !== savedCode[current]) unsaved[current] = text;
+      var requests = [inflight || Promise.resolve()];
+      Object.keys(unsaved).forEach(function (language) {
+        var code = unsaved[language];
+        requests.push(post(draftUrl, { language: language, code: code }, token, true).then(function (result) {
+          if (result.ok) {
+            savedCode[language] = code;
+            if (unsaved[language] === code) delete unsaved[language];
+          }
+        }));
+      });
+      return Promise.all(requests.map(function (request) {
+        return request.catch(function () { /* Not saved: the earlier draft counts. */ });
+      }));
+    }
+
+    var finalSent = false;
+
+    function showTimeUpNote(message) {
+      if (timeUpNote) timeUpNote.textContent = message;
+      if (timeUpBox) timeUpBox.hidden = false;
+    }
+
+    function finalSubmit(saved) {
+      if (finalSent || !finalUrl) return;
+      finalSent = true;
+      saved.then(function () {
+        setStatus(isDirty() ? "Time is up: the last changes were not saved" : "Saved", isDirty() ? "error" : "ok");
+        return post(finalUrl, {}, token, true).then(function (result) {
+          if (result.ok) {
+            showTimeUpNote(result.data.message || "Time is up. Your last saved code was submitted.");
+            if (result.data.submitted) {
+              if (typeof result.data.used === "number") usedText.textContent = String(result.data.used);
+              showResultsTab();
+              track(result.data.status_url);
+            }
+          } else {
+            showTimeUpNote(result.data.error || "Time is up.");
+          }
+        });
+      }).catch(function () {
+        showTimeUpNote("Time is up. The server could not be reached; your last saved code is submitted automatically.");
+      });
+    }
+
+    document.addEventListener("ca:countdown-end", function () {
+      var wasWorking = canWork;
+      var saved = wasWorking ? saveAtEnd() : null; // Before timeUp() locks the editor and stops autosave.
+      timeUp();
+      if (wasWorking) finalSubmit(saved);
+    });
 
     var latestUrl = root.getAttribute("data-latest-url");
     if (latestUrl) track(latestUrl);

@@ -9,6 +9,9 @@ class EmailLog(models.Model):
         VERIFICATION = "verification", "Email verification"
         PASSWORD_RESET = "password_reset", "Password reset"
         RESULTS = "results", "Test results released"
+        TEST_ASSIGNED = "test_assigned", "Test assigned"
+        TEST_REMINDER = "test_reminder", "Test reminder"
+        SUBMISSION_RECEIVED = "submission_received", "Submission received"
 
     class Status(models.TextChoices):
         SENT = "sent", "Sent"

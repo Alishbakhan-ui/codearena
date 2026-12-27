@@ -20,6 +20,7 @@
       <div class="small text-muted mt-2">
         {{ submission.problem.title }} · {{ submission.get_language_display }} ·
         <span class="ca-num">{{ submission.created_at|date:"Y-m-d H:i:s" }}</span>
+        {% if submission.auto_submitted %}{% include "judge/includes/auto_tag.html" %}{% endif %}
       </div>
     </div>
   </div>

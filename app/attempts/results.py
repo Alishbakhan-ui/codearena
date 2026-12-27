@@ -97,6 +97,7 @@ def submission_status_data(submission):
         "id": submission.pk,
         "kind": submission.kind,
         "kind_display": "Run" if submission.kind == submission.Kind.RUN else "Submit",
+        "auto_submitted": submission.auto_submitted,
         "language_display": submission.get_language_display(),
         "status": submission.status,
         "status_display": submission.get_status_display(),

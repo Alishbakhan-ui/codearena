@@ -1,0 +1,17 @@
+{% autoescape off %}Hello {{ student.display_name }},
+
+Your teacher has assigned you a test on CodeArena.
+
+Test: {{ exam.title }}
+Opens: {{ opens }} (Pakistan time, Asia/Karachi)
+Closes: {{ closes }} (Pakistan time, Asia/Karachi)
+Duration: {{ duration }} minutes, counted from the moment you press Start
+{% if access_code %}Access code: {{ access_code }}
+{% else %}Access code and password: your teacher gives them to you.
+{% endif %}
+Join the test here (log in first):
+
+{{ join_link }}
+
+– The CodeArena team
+{% endautoescape %}
