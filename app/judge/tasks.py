@@ -136,6 +136,20 @@ def _save_evaluation(submission, test_cases, evaluation):
         )
         submission.save()
 
+    # The test score is saved. Only now the AI judge (Task 6) gets the Submit.
+    if submission.kind == Submission.Kind.SUBMIT:
+        _start_ai_review(submission)
+
+
+def _start_ai_review(submission):
+    """Start the AI review. Never raises: the AI can never block or break judging."""
+    try:
+        from .ai_review import after_judging
+
+        after_judging(submission)
+    except Exception:
+        logger.exception("Submission %s: could not start the AI review", submission.pk)
+
 
 # --- Reference check -----------------------------------------------------------------
 
@@ -219,6 +233,48 @@ def run_reference_check_task(self, problem_id, run_id):
         }
 
     _finish_reference_check(problem_id, run_id, status, report, checked=True)
+
+
+# --- AI judge (Task 6, judge/ai_review.py) ---------------------------------------------
+
+class AIReviewTask(Task):
+    def on_failure(self, exc, task_id, args, kwargs, einfo):
+        """An unexpected error or a time limit: the review is "failed"; the test score is untouched."""
+        from .ai_review import ERROR_INTERNAL, finish_review
+        from .models import AIReview
+
+        submission_id = args[0] if args else kwargs.get("submission_id")
+        run_id = args[1] if len(args) > 1 else kwargs.get("run_id")
+        logger.error("AI review of submission %s failed: %s", submission_id, type(exc).__name__)
+        finish_review(submission_id, run_id, AIReview.Status.FAILED, error_message=ERROR_INTERNAL)
+
+
+@shared_task(bind=True, base=AIReviewTask, acks_late=True, max_retries=2, soft_time_limit=3 * 60, time_limit=4 * 60)
+def ai_review_submission(self, submission_id, run_id):
+    """Ask the AI judge about one judged Submit. Network errors and timeouts: 2 retries (10 s, 20 s)."""
+    from .ai_review import AI_RETRY_BACKOFF_SECONDS, RETRY, run_ai_review_job
+
+    if run_ai_review_job(submission_id, run_id, retries_done=self.request.retries) == RETRY:
+        raise self.retry(countdown=AI_RETRY_BACKOFF_SECONDS * 2 ** self.request.retries)
+
+
+class AITestCaseTask(Task):
+    def on_failure(self, exc, task_id, args, kwargs, einfo):
+        from .ai_testcases import ERROR_RUNNER, finish_failed
+
+        request_id = args[0] if args else kwargs.get("request_id")
+        logger.error("AI test case request %s failed: %s", request_id, type(exc).__name__)
+        finish_failed(request_id, ERROR_RUNNER)
+
+
+@shared_task(bind=True, base=AITestCaseTask, **RETRY_OPTIONS)
+def suggest_test_cases_task(self, request_id):
+    """AI test case helper: AI inputs, then the reference solution's outputs (judge/ai_testcases.py)."""
+    from .ai_review import AI_RETRY_BACKOFF_SECONDS, RETRY
+    from .ai_testcases import run_suggestions_job
+
+    if run_suggestions_job(request_id, retries_done=self.request.retries) == RETRY:
+        raise self.retry(countdown=AI_RETRY_BACKOFF_SECONDS * 2 ** self.request.retries)
 
 
 # --- Worker start ------------------------------------------------------------------

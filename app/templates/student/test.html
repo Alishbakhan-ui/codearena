@@ -206,6 +206,34 @@
         </section>
       {% endif %}
 
+      {# The AI judge's words (only when the teacher turned AI feedback on; attempts/results.py decides). #}
+      {% if ai_feedback_items %}
+        <section class="ca-section">
+          <div class="ca-section-head">
+            <h2>AI review of your code</h2>
+            <span class="ca-section-sub">Written by a computer program. Your teacher has the final say on your marks.</span>
+          </div>
+          {% for item in ai_feedback_items %}
+            <div class="mb-3">
+              <div class="small text-muted mb-1">
+                {{ item.problem.title }} ·
+                <a class="ca-num" href="{% url 'student_submission' item.submission.pk %}">Submission #{{ item.submission.pk }}</a>
+              </div>
+              {% if item.feedback.available %}
+                <div class="ca-feedback">{{ item.feedback.reasoning|linebreaksbr }}</div>
+                {% if item.feedback.issues %}
+                  <ul class="small mt-2 mb-0">
+                    {% for issue in item.feedback.issues %}<li>{{ issue }}</li>{% endfor %}
+                  </ul>
+                {% endif %}
+              {% else %}
+                <p class="small text-muted mb-0">AI review not available for this submission.</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </section>
+      {% endif %}
+
       {% if standings %}
         <section class="ca-section">
           <div class="ca-section-head"><h2>Standings</h2><span class="ca-section-sub">{{ standings|length }} student{{ standings|length|pluralize }}</span></div>

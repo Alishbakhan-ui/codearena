@@ -78,6 +78,11 @@
     </section>
   {% endif %}
 
+  {# The AI judge's words: only after results are released, the attempt is over and the teacher turned AI feedback on (attempts/results.py). #}
+  {% if ai_feedback %}
+    {% include "student/includes/ai_feedback.html" with feedback=ai_feedback %}
+  {% endif %}
+
   {% if internal_error %}
     <div class="alert alert-secondary" role="alert">
       <i class="ca-alert-icon bi bi-hdd-network" aria-hidden="true"></i>

@@ -41,7 +41,7 @@ def override_score(attempt, entry, new_score, reason, teacher):
     if not reason:
         raise TeacherActionRefused("Give a reason for the new score.")
     result = attempt_result(attempt).for_problem(problem.pk)
-    original = result.computed if result else 0.0
+    original = result.combined if result else 0.0  # The test score with the AI part (Task 6), before overrides.
     override = ScoreOverride.objects.create(
         attempt=attempt, problem=problem, original_score=original, new_score=round(new_score, 2),
         reason=reason, teacher=teacher,

@@ -1,0 +1,83 @@
+{% comment %}
+  The AI judge's review of one Submit, for the test's owner and admins only
+  (judge/views.py _exam_context). Needs: submission, ai_review (or None),
+  ai_rerun_blocker ("" = "Re-run AI review" can be pressed).
+  Everything is escaped by autoescape: AI text is never marked safe.
+{% endcomment %}<section class="ca-section ca-ai-panel" aria-labelledby="ca-ai-review-title">
+  <div class="ca-section-head">
+    <h2 id="ca-ai-review-title">AI review</h2>
+    <span class="ca-section-sub">A second opinion on the code. The test score is never changed by it; a teacher override always wins.</span>
+  </div>
+
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    {% if not ai_review %}
+      <span class="ca-badge ca-badge-muted"><i class="bi bi-dash-circle" aria-hidden="true"></i>No AI review yet</span>
+    {% elif ai_review.status == "done" %}
+      <span class="ca-badge ca-badge-success"><i class="bi bi-check2-circle" aria-hidden="true"></i>AI review done</span>
+    {% elif ai_review.status == "pending" %}
+      <span class="ca-badge ca-badge-info"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>AI review running</span>
+    {% elif ai_review.status == "failed" %}
+      <span class="ca-badge ca-badge-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>AI review failed</span>
+    {% else %}
+      <span class="ca-badge ca-badge-muted"><i class="bi bi-skip-forward" aria-hidden="true"></i>AI review skipped</span>
+    {% endif %}
+    {% if ai_review.flag_reason %}
+      <span class="ca-badge ca-badge-danger"><i class="bi bi-flag-fill" aria-hidden="true"></i>Flagged by the AI check</span>
+    {% endif %}
+    <form method="post" action="{% url 'teacher_submission_ai_rerun' submission.pk %}" class="m-0 ms-auto"
+          onsubmit="return confirm('Run the AI review of this submission again? Its AI part of the score can change.');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary" {% if ai_rerun_blocker %}disabled title="{{ ai_rerun_blocker }}"{% endif %}>
+        <i class="bi bi-stars" aria-hidden="true"></i>Re-run AI review
+      </button>
+    </form>
+  </div>
+  {% if ai_rerun_blocker and submission.kind == "submit" and submission.is_done %}
+    <p class="small text-muted">AI review not available: {{ ai_rerun_blocker }}</p>
+  {% endif %}
+
+  {% if ai_review.status == "pending" %}
+    <p class="small text-muted mb-0">The AI is reading the code. <a href="{{ request.get_full_path }}">Refresh this page</a> in a little while to see its review.</p>
+  {% elif ai_review.status == "failed" or ai_review.status == "skipped" %}
+    <p class="small mb-0">AI review not available{% if ai_review.error_message %}: {{ ai_review.error_message }}{% endif %} The final score is the test score.</p>
+  {% elif ai_review.status == "done" %}
+    {% if ai_review.flag_reason %}
+      <div class="alert alert-warning py-2">
+        <i class="ca-alert-icon bi bi-flag" aria-hidden="true"></i>
+        <div class="ca-alert-text"><strong>Why it is flagged:</strong> {{ ai_review.flag_reason }} A flag does not change any marks.</div>
+      </div>
+    {% endif %}
+    <dl class="ca-facts">
+      <div><dt>AI score</dt><dd><span class="ca-num">{{ ai_review.score }}</span> <span class="text-muted">/ 100</span></dd></div>
+      <div><dt>Assessment</dt><dd>{{ ai_review.get_assessment_display }}</dd></div>
+      <div><dt>Code quality</dt><dd>{{ ai_review.get_code_quality_rating_display }}{% if ai_review.code_quality_comments %} <span class="small text-muted">· {{ ai_review.code_quality_comments }}</span>{% endif %}</dd></div>
+      <div><dt>Time / space</dt><dd class="ca-num">{{ ai_review.time_complexity|default:"–" }} / {{ ai_review.space_complexity|default:"–" }}</dd></div>
+      <div><dt>Confidence</dt><dd><span class="ca-num">{% widthratio ai_review.confidence 1 100 %}%</span>{% if ai_review.confidence < 0.6 %} <span class="small text-muted">(low: check it yourself)</span>{% endif %}</dd></div>
+      <div><dt>Hard-coding suspected</dt><dd>{{ ai_review.hard_coded_suspected|yesno:"Yes,No" }}</dd></div>
+      <div><dt>Prompt injection found</dt><dd>{{ ai_review.prompt_injection_detected|yesno:"Yes,No" }}</dd></div>
+    </dl>
+    <h3 class="h6 mt-3 mb-1">Reasoning</h3>
+    <div class="ca-feedback mb-3">{{ ai_review.reasoning|linebreaksbr }}</div>
+    <h3 class="h6 mb-1">Issues</h3>
+    {% if ai_review.issues %}
+      <ul class="small mb-3">
+        {% for issue in ai_review.issues %}<li>{{ issue }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="small text-muted">None found.</p>
+    {% endif %}
+  {% endif %}
+
+  {% if ai_review and ai_review.status != "skipped" %}
+    <p class="small text-muted mb-2">
+      Prompt {{ ai_review.prompt_version|default:"–" }} · {{ ai_review.provider|default:"–" }} · {{ ai_review.model|default:"–" }}
+      {% if ai_review.finished_at %}· <span class="ca-num">{{ ai_review.finished_at|ca_datetime:"seconds" }}</span>{% endif %}
+    </p>
+  {% endif %}
+  {% if ai_review.raw_response %}
+    <details class="ca-fold">
+      <summary class="small fw-semibold">Raw AI response</summary>
+      <pre class="ca-code ca-code-sm">{{ ai_review.raw_response }}</pre>
+    </details>
+  {% endif %}
+</section>

@@ -57,7 +57,7 @@
               <div class="table-responsive ca-table-wrap">
                 <table class="table ca-table align-middle">
                   <thead>
-                    <tr><th scope="col">#</th><th scope="col">Type</th><th scope="col">Language</th><th scope="col">Verdict</th><th scope="col" class="text-end">Passed</th><th scope="col" class="text-end">Score</th><th scope="col">Time</th></tr>
+                    <tr><th scope="col">#</th><th scope="col">Type</th><th scope="col">Language</th><th scope="col">Verdict</th><th scope="col" class="text-end">Passed</th><th scope="col" class="text-end">Score</th><th scope="col">AI review</th><th scope="col">Time</th></tr>
                   </thead>
                   <tbody>
                     {% for submission in section.submissions %}
@@ -78,6 +78,7 @@
                             <span class="text-muted">–</span>
                           {% endif %}
                         </td>
+                        <td class="ca-nowrap">{% include "judge/includes/ai_badge.html" with review=submission.ai_review %}</td>
                         <td class="ca-num small ca-nowrap">{{ submission.created_at|ca_time:"seconds" }}</td>
                       </tr>
                     {% endfor %}

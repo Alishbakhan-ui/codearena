@@ -14,13 +14,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
-from attempts.grading import attempt_result
+from attempts.grading import attempt_result, review_of
 from attempts.models import ExamAttempt, ScoreOverride
 from attempts.teacher_forms import ScoreOverrideForm, SubmissionFeedbackForm
 from attempts.teacher_services import save_submission_feedback
 from problems.models import Problem
 from problems.views import render_problem_detail, teacher_or_admin
 
+from .ai_review import AIRerunRefused, rerun_ai_review, skip_reason
 from .forms import TryCodeForm
 from .models import Submission
 from .rejudge import rejudge_submission
@@ -97,6 +98,9 @@ def _exam_context(request, submission):
         "feedback_form": SubmissionFeedbackForm(initial={"feedback": submission.teacher_feedback}),
         "can_rejudge": submission.kind == Submission.Kind.SUBMIT and submission.is_done,
         "next_url": request.get_full_path(),
+        # AI judge (Task 6): its review of this Submit, and whether it can be re-run now.
+        "ai_review": review_of(submission) if submission.kind == Submission.Kind.SUBMIT else None,
+        "ai_rerun_blocker": _ai_rerun_blocker(submission),
     }
     if attempt and problem_result:
         context["override_form"] = ScoreOverrideForm(marks=problem_result.marks)
@@ -105,6 +109,15 @@ def _exam_context(request, submission):
             .select_related("teacher", "removed_by")
         )
     return context
+
+
+def _ai_rerun_blocker(submission):
+    """Why "Re-run AI review" is off for this submission, or "" (it can be pressed)."""
+    if submission.kind != Submission.Kind.SUBMIT:
+        return "Runs are not reviewed by the AI."
+    if not submission.is_done:
+        return "Wait until judging has finished."
+    return skip_reason(submission)
 
 
 @teacher_or_admin
@@ -129,6 +142,20 @@ def teacher_submission_rejudge(request, pk):
         messages.success(request, "1 submission queued for rejudging. The earlier result is kept in its history.")
     else:
         messages.error(request, "This submission is being judged right now. Rejudge it once it has finished.")
+    return redirect("teacher_submission_detail", pk=submission.pk)
+
+
+@teacher_or_admin
+@require_POST
+def teacher_submission_ai_rerun(request, pk):
+    """Re-run the AI review of one Submit: the test's owner or an admin only (audited)."""
+    submission = _get_submission(request, pk, manage=True)
+    try:
+        rerun_ai_review(submission.pk, request.user)
+    except AIRerunRefused as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "AI review queued. Refresh this page in a little while to see it.")
     return redirect("teacher_submission_detail", pk=submission.pk)
 
 

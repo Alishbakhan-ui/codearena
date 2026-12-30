@@ -5,7 +5,7 @@
 
 {% block head %}
   {# Reload every 3 seconds while the reference check runs in the background (the URL hash keeps the open tab). #}
-  {% if reference_check_running %}<meta http-equiv="refresh" content="3">{% endif %}
+  {% if reference_check_running or ai_cases_running %}<meta http-equiv="refresh" content="3">{% endif %}
   {% include "includes/codemirror_head.html" %}
 {% endblock %}
 
@@ -193,6 +193,92 @@
           {% include "includes/empty_state.html" with icon="list-check" text="No test cases yet." %}
         {% endif %}
       </section>
+
+      {% if can_edit %}
+        {# ---------- AI test case helper (Task 6). Owner or admin only; nothing is saved until "Add selected". ---------- #}
+        <section class="ca-section" id="ai-test-cases" aria-labelledby="ca-ai-cases-title">
+          <div class="ca-section-head">
+            <h2 id="ca-ai-cases-title"><i class="bi bi-stars me-1" aria-hidden="true"></i>Suggest test cases with AI</h2>
+            <span class="ca-section-sub">The AI sees only the statement, formats, constraints and public examples. It suggests inputs; your reference solution computes the expected outputs.</span>
+          </div>
+          <form method="post" action="{% url 'problem_ai_test_cases' problem.pk %}" class="mb-3">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-secondary" {% if ai_cases_blocker or ai_cases_running %}disabled{% endif %}>
+              <i class="bi bi-stars" aria-hidden="true"></i>Suggest test cases with AI
+            </button>
+            {% if ai_cases_blocker %}<span class="small text-muted ms-2">Not available: {{ ai_cases_blocker }}</span>{% endif %}
+          </form>
+
+          {% if ai_cases %}
+            {% if ai_cases.status == "pending" %}
+              {% if ai_cases_running %}
+                <p class="small mb-0" role="status"><span class="spinner-border spinner-border-sm text-primary me-1" aria-hidden="true"></span>The AI is suggesting inputs and the reference solution is running them. This page refreshes until they are ready.</p>
+              {% else %}
+                <p class="small text-muted mb-0">The last request did not finish. Press the button to try again.</p>
+              {% endif %}
+            {% elif ai_cases.status == "failed" %}
+              <div class="alert alert-warning py-2">
+                <i class="ca-alert-icon bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div class="ca-alert-text">No test cases suggested: {{ ai_cases.error_message|default:"the request failed." }}</div>
+              </div>
+            {% elif ai_cases.status == "added" %}
+              <p class="small text-muted mb-0">{{ ai_cases.added_count }} suggested test case{{ ai_cases.added_count|pluralize }} added <span class="ca-num">{{ ai_cases.created_at|ca_datetime }}</span>. Run the reference check again before publishing.</p>
+            {% elif ai_cases.status == "done" %}
+              {% if ai_cases.ready %}
+                <form method="post" action="{% url 'problem_ai_test_cases_add' problem.pk ai_cases.pk %}">
+                  {% csrf_token %}
+                  <div class="table-responsive ca-table-wrap">
+                    <table class="table ca-table ca-fixed-table align-top">
+                      <caption class="small text-muted">Suggested <span class="ca-num">{{ ai_cases.created_at|ca_datetime }}</span>. Tick "Add" for the ones you want. Nothing is saved until you press "Add selected".</caption>
+                      <colgroup><col><col><col><col style="width: 5.5rem"><col style="width: 4.5rem"></colgroup>
+                      <thead>
+                        <tr><th scope="col">Input</th><th scope="col">Expected output</th><th scope="col">AI reason</th><th scope="col">Hidden</th><th scope="col">Add</th></tr>
+                      </thead>
+                      <tbody>
+                        {% for row in ai_cases.ready %}
+                          <tr>
+                            <td>{% include "judge/includes/clip.html" with text=row.input error=False %}</td>
+                            <td>{% include "judge/includes/clip.html" with text=row.expected error=False %}</td>
+                            <td class="small">{{ row.reason }}</td>
+                            <td>
+                              <input class="form-check-input" type="checkbox" name="hidden_{{ forloop.counter0 }}" value="1" checked
+                                     id="ca-ai-hidden-{{ forloop.counter0 }}">
+                              <label class="small" for="ca-ai-hidden-{{ forloop.counter0 }}">Hidden<span class="visually-hidden"> (suggestion {{ forloop.counter }})</span></label>
+                            </td>
+                            <td>
+                              <input class="form-check-input" type="checkbox" name="add" value="{{ forloop.counter0 }}"
+                                     id="ca-ai-add-{{ forloop.counter0 }}">
+                              <label class="small" for="ca-ai-add-{{ forloop.counter0 }}">Add<span class="visually-hidden"> suggestion {{ forloop.counter }}</span></label>
+                            </td>
+                          </tr>
+                        {% endfor %}
+                      </tbody>
+                    </table>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>Add selected</button>
+                </form>
+              {% else %}
+                <p class="small text-muted">{{ ai_cases.error_message|default:"None of the suggested inputs could be used." }}</p>
+              {% endif %}
+            {% endif %}
+
+            {% if ai_cases.discarded and ai_cases.status != "added" %}
+              <details class="ca-fold mt-3">
+                <summary class="small fw-semibold">{{ ai_cases.discarded|length }} suggestion{{ ai_cases.discarded|pluralize }} left out, and why</summary>
+                <ul class="ca-list">
+                  {% for item in ai_cases.discarded %}
+                    <li class="d-block">
+                      <div class="small fw-semibold">{{ item.reason }}</div>
+                      <div class="small text-muted">AI reason: {{ item.ai_reason }}</div>
+                      {% include "judge/includes/clip.html" with text=item.input error=False %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              </details>
+            {% endif %}
+          {% endif %}
+        </section>
+      {% endif %}
 
       {% if can_edit %}
         <section class="ca-section">

@@ -18,14 +18,19 @@ neither as a score nor as a wrong attempt):
 3. If the teacher overrode the score (ScoreOverride), the newest override
    that was not removed replaces it.
 
-FINAL SCORE = the counted test score, or the override. The AI judge comes in
-a later task: its part goes in ProblemResult.ai_score and is added in
-ProblemResult.final only (nothing shows it yet).
+FINAL SCORE = the override if there is one; otherwise, when the AI review of
+the counted submission is done (Task 6),
+       counted test score x test weight% + (AI score/100 x marks) x AI weight%
+rounded to 2 decimals (combine_scores, used in ProblemResult.final only);
+when the AI review was skipped or failed, the counted test score. The AI never
+changes which submission counts (that is decided by the test score only).
 
 exam_results() loads everything for a whole test in three queries.
 """
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
+
+from django.core.exceptions import ObjectDoesNotExist
 
 from judge.constants import Verdict
 from judge.models import Submission
@@ -35,6 +40,28 @@ from .models import ScoreOverride
 
 IN_PROGRESS = (Submission.Status.QUEUED, Submission.Status.RUNNING)
 SCORE_BANDS = 10  # Score distribution: bands of 10%.
+
+
+def combine_scores(test_score, ai_score, marks, test_weight_percent, ai_weight_percent):
+    """
+    The FINAL SCORE with the AI judge (Task 6):
+        test_score x test_weight_percent/100 + (ai_score/100 x marks) x ai_weight_percent/100
+    test_score is in marks (0..marks), ai_score is 0-100. Rounded to 2 decimals.
+    Also used for Submission.final_score (judge/ai_review.py).
+    """
+    test_part = test_score * test_weight_percent / 100
+    ai_part = (ai_score / 100 * marks) * ai_weight_percent / 100
+    return round(test_part + ai_part, 2)
+
+
+def review_of(submission):
+    """The submission's AIReview, or None (no query when it was loaded with select_related)."""
+    if submission is None:
+        return None
+    try:
+        return submission.ai_review
+    except ObjectDoesNotExist:
+        return None
 
 
 @dataclass
@@ -51,8 +78,6 @@ class ProblemResult:
     scored: list  # ScoredSubmission for each finished one, oldest first.
     counted: ScoredSubmission | None
     override: ScoreOverride | None
-    # AI JUDGE (later task): the AI part of the marks. Always None for now, never shown.
-    ai_score: float | None = None
 
     @property
     def problem(self):
@@ -72,10 +97,32 @@ class ProblemResult:
         return self.override is not None
 
     @property
+    def ai_score(self):
+        """The AI score (0-100) of the counted submission, or None (no done AI review)."""
+        if not self.counted:
+            return None
+        return self.counted.submission.ai_score
+
+    @property
+    def ai_review(self):
+        """The AIReview of the submission a results cell links to, or None."""
+        return review_of(self.link_submission)
+
+    @property
+    def combined(self):
+        """The counted test score with the AI part (when the AI review is done), before any override."""
+        ai_score = self.ai_score
+        if ai_score is None:
+            return self.computed
+        problem = self.problem
+        return combine_scores(self.computed, ai_score, problem.marks, problem.test_weight_percent,
+                              problem.ai_weight_percent)
+
+    @property
     def final(self):
-        # FINAL SCORE: the override, or the counted test score. When the AI judge
-        # exists, its part (ai_score) is combined here, and only here.
-        return self.override.new_score if self.override else self.computed
+        # FINAL SCORE: the override wins; else the test score combined with the
+        # AI part when the AI review is done; else the counted test score.
+        return self.override.new_score if self.override else self.combined
 
     @property
     def counted_submission(self):
@@ -176,7 +223,8 @@ def exam_results(exam, attempts=None, entries=None):
         Submission.objects.filter(
             exam=exam, kind=Submission.Kind.SUBMIT, user_id__in=[attempt.student_id for attempt in attempts]
         )
-        .defer("code", "compile_output", "custom_input")
+        .select_related("ai_review")
+        .defer("code", "compile_output", "custom_input", "ai_review__raw_response")
         .order_by("created_at", "id")
     )
     for submission in query:

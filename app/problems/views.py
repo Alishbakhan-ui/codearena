@@ -16,6 +16,7 @@ from accounts.models import User
 from accounts.permissions import role_required
 from core.platform import problem_form_defaults
 
+from judge.ai_testcases import helper_context
 from judge.forms import TryCodeForm
 from judge.models import Submission
 
@@ -129,9 +130,10 @@ def render_problem_detail(request, problem, upload_form=None, starter_form=None,
             f"Only {hidden_count} hidden test case(s). At least {MIN_HIDDEN_TEST_CASES} are needed to publish."
         )
 
+    can_edit = problem.can_edit(request.user)
     context = {
         "problem": problem,
-        "can_edit": problem.can_edit(request.user),
+        "can_edit": can_edit,
         "test_cases": problem.test_cases.all(),
         "public_count": public_count,
         "hidden_count": hidden_count,
@@ -146,6 +148,8 @@ def render_problem_detail(request, problem, upload_form=None, starter_form=None,
         "reference_check_running": "run_id" in problem.reference_check_report,
         "try_form": try_form or TryCodeForm(initial=_try_code_initial(problem, reference)),
         "recent_tries": Submission.objects.filter(problem=problem, user=request.user).prefetch_related("results")[:5],
+        # "Suggest test cases with AI" (Task 6): owner or admin only.
+        **helper_context(problem, can_edit),
     }
     return render(request, "problems/problem_detail.html", context)
 

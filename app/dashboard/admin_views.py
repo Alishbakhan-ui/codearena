@@ -38,6 +38,7 @@ from attempts.teacher_views import UTF8_BOM, _csv_safe
 from core.audit import record
 from core.models import AuditLog
 from core.platform import clear_platform_settings_cache, load_platform_settings_for_edit
+from judge.ai_judge.client import ai_status
 from judge.constants import STUCK_AFTER_MINUTES, Verdict
 from judge.models import Submission
 from judge.rejudge import rejudge_submission
@@ -222,7 +223,8 @@ def platform_settings(request):
         record(request.user, AuditLog.Action.SETTINGS_CHANGED, saved, {"changes": changes})
         messages.success(request, "Settings saved." if changes else "Settings saved (nothing changed).")
         return redirect("manage_settings")
-    context = {"form": form, "settings_row": current, "system": get_system_status()}
+    context = {"form": form, "settings_row": current, "system": get_system_status(),
+               "ai_info": ai_status()}  # Task 6: prompt version and "configured" yes/no, never the key.
     return render(request, "dashboard/platform_settings.html", context)
 
 

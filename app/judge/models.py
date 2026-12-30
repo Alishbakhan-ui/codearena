@@ -108,3 +108,125 @@ class SubmissionJudgeHistory(models.Model):
 
     def __str__(self):
         return f"Earlier result of submission {self.submission_id}: {self.verdict or '-'}"
+
+
+class AIReview(models.Model):
+    """
+    The AI judge's second opinion on one student Submit (Task 6). At most one
+    per submission (a re-run resets the same row). The test score is saved
+    before this exists and never depends on it: see judge/ai_review.py.
+
+    SECURITY: raw_response is for teachers and admins only (never students);
+    error_message is a short fixed text and never holds the API key.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        DONE = "done", "Done"
+        FAILED = "failed", "Failed"
+        SKIPPED = "skipped", "Skipped"
+
+    class Assessment(models.TextChoices):  # The values of judge/ai_judge/schema.py.
+        CORRECT = "correct", "Correct"
+        PARTIALLY_CORRECT = "partially_correct", "Partly correct"
+        INCORRECT = "incorrect", "Incorrect"
+        SUSPICIOUS = "suspicious", "Suspicious"
+
+    class QualityRating(models.TextChoices):
+        POOR = "poor", "Poor"
+        FAIR = "fair", "Fair"
+        GOOD = "good", "Good"
+        EXCELLENT = "excellent", "Excellent"
+
+    submission = models.OneToOneField(Submission, on_delete=models.CASCADE, related_name="ai_review")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    # Each start (and re-run) gets a new run_id; an older task's result is dropped.
+    run_id = models.CharField(max_length=32, blank=True)
+    prompt_version = models.CharField(max_length=20, blank=True)
+    provider = models.CharField(max_length=20, blank=True)
+    model = models.CharField(max_length=100, blank=True)
+
+    # The validated answer (judge/ai_judge/schema.py AIAssessment).
+    assessment = models.CharField(max_length=20, choices=Assessment.choices, blank=True)
+    score = models.PositiveSmallIntegerField(null=True, blank=True)  # 0-100.
+    reasoning = models.TextField(blank=True)
+    issues = models.JSONField(default=list, blank=True)
+    time_complexity = models.CharField(max_length=100, blank=True)
+    space_complexity = models.CharField(max_length=100, blank=True)
+    code_quality_rating = models.CharField(max_length=10, choices=QualityRating.choices, blank=True)
+    code_quality_comments = models.TextField(blank=True)
+    hard_coded_suspected = models.BooleanField(default=False)
+    prompt_injection_detected = models.BooleanField(default=False)
+    confidence = models.FloatField(null=True, blank=True)  # 0-1.
+
+    flag_reason = models.CharField(max_length=300, blank=True)  # Why the submission was flagged (empty: not by AI).
+    raw_response = models.TextField(blank=True)  # At most 10 KB. Teachers and admins only.
+    error_message = models.CharField(max_length=300, blank=True)  # Why it failed or was skipped. No secrets.
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    RESULT_FIELDS = (
+        "assessment", "score", "reasoning", "issues", "time_complexity", "space_complexity",
+        "code_quality_rating", "code_quality_comments", "hard_coded_suspected", "prompt_injection_detected",
+        "confidence", "flag_reason", "raw_response", "error_message", "finished_at",
+    )
+
+    class Meta:
+        verbose_name = "AI review"
+
+    def __str__(self):
+        return f"AI review of submission {self.submission_id}: {self.get_status_display()}"
+
+    def clear_result(self):
+        """Empty every result field (before a new run)."""
+        for name in self.RESULT_FIELDS:
+            default = self._meta.get_field(name).get_default()
+            setattr(self, name, default)
+
+    @property
+    def is_done(self):
+        return self.status == self.Status.DONE and self.score is not None
+
+
+class AITestCaseRequest(models.Model):
+    """
+    One "Suggest test cases with AI" run on a problem's Test cases tab (Task 6).
+    The AI suggests inputs; the reference solution computes the expected
+    outputs in the sandbox. Nothing becomes a TestCase until the teacher
+    presses "Add selected". Teachers and admins only (holds test data).
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Running"
+        DONE = "done", "Ready for review"
+        FAILED = "failed", "Failed"
+        ADDED = "added", "Added"
+
+    problem = models.ForeignKey("problems.Problem", on_delete=models.CASCADE, related_name="ai_test_case_requests")
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    prompt_version = models.CharField(max_length=20, blank=True)
+    provider = models.CharField(max_length=20, blank=True)
+    model = models.CharField(max_length=100, blank=True)
+    # [{"input", "reason"}] from the AI, then [{"input", "expected", "reason"}] once the reference ran them.
+    suggestions = models.JSONField(default=list, blank=True)
+    # [{"input", "ai_reason", "reason"}]: inputs that were dropped, and why.
+    discarded = models.JSONField(default=list, blank=True)
+    error_message = models.CharField(max_length=300, blank=True)
+    added_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "AI test case request"
+
+    def __str__(self):
+        return f"AI test cases for {self.problem_id}: {self.get_status_display()}"
+
+    @property
+    def ready(self):
+        """Suggestions that ran on the reference solution (have an expected output)."""
+        return [item for item in self.suggestions if "expected" in item]

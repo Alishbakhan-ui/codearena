@@ -87,8 +87,8 @@ class PlatformSettingsForm(BootstrapFormMixin, forms.ModelForm):
             "default_time_limit_ms": "100 to 10,000.",
             "default_memory_limit_mb": "32 to 1,024.",
             "default_max_submissions": "1 to 100.",
-            "ai_judge_enabled": "Stored now; the AI judge itself comes in a later version. "
-                                "It also needs an API key in .env.",
+            "ai_judge_enabled": "Students' Submits get a second opinion from the AI judge, and teachers can use "
+                                '"Suggest test cases with AI". It also needs AI_PROVIDER, AI_API_KEY and AI_MODEL in .env.',
             "run_rate_limit_per_minute": "0 switches this limit off. At most 1,000.",
             "run_rate_limit_per_hour": "0 switches this limit off. At most 10,000.",
         }

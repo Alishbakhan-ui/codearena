@@ -268,8 +268,8 @@ class Exam(models.Model):
     results_released = models.BooleanField(default=False)
     # Only while results are released: students see a standings table (rank, name, total).
     show_standings = models.BooleanField(default=False)
-    # Stored now and respected later: the AI judge (a later task) shows its
-    # feedback to students only when this is on. Nothing is shown yet.
+    # The AI judge's reasoning and issues are shown to students only when this
+    # is on AND results are released (attempts/results.py student_ai_feedback).
     show_ai_feedback = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

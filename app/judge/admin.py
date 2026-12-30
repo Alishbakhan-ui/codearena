@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Submission, SubmissionJudgeHistory, TestResult
+from .models import AIReview, AITestCaseRequest, Submission, SubmissionJudgeHistory, TestResult
 
 
 class TestResultInline(admin.TabularInline):
@@ -38,3 +38,31 @@ class SubmissionAdmin(admin.ModelAdmin):
 class TestResultAdmin(admin.ModelAdmin):
     list_display = ("submission", "test_case", "is_hidden", "verdict", "time_ms", "exit_code")
     list_filter = ("verdict", "is_hidden")
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """Shown for checking only: written by the AI judge, never edited by hand."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AIReview)
+class AIReviewAdmin(ReadOnlyAdmin):
+    list_display = ("submission", "status", "assessment", "score", "confidence", "prompt_version", "model",
+                    "flag_reason", "created_at", "finished_at")
+    list_filter = ("status", "assessment", "prompt_version", "hard_coded_suspected", "prompt_injection_detected")
+    search_fields = ("submission__user__email", "submission__problem__title")
+
+
+@admin.register(AITestCaseRequest)
+class AITestCaseRequestAdmin(ReadOnlyAdmin):
+    list_display = ("problem", "requested_by", "status", "added_count", "model", "created_at", "finished_at")
+    list_filter = ("status",)
+    search_fields = ("problem__title",)
