@@ -4,6 +4,7 @@ from django.utils.text import slugify
 
 from accounts.forms import BootstrapFormMixin
 from accounts.models import User
+from core.platform import enabled_language_choices, enabled_languages
 
 from .constants import LANGUAGES, MAX_CODE_CHARS, MAX_TEST_DATA_CHARS, MAX_UPLOAD_BYTES, Language
 from .models import Exam, ExamProblem, Problem, ReferenceSolution, TestCase
@@ -170,6 +171,16 @@ class ReferenceSolutionForm(BootstrapFormMixin, forms.ModelForm):
         model = ReferenceSolution
         fields = ["language", "code"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Enabled languages only; a saved solution keeps its language even if it was turned off later.
+        self.saved_language = self.instance.language if self.instance.pk else ""
+        keep = [self.saved_language] if self.saved_language else []
+        self.fields["language"].choices = enabled_language_choices(keep=keep)
+        self.fields["language"].error_messages["invalid_choice"] = (
+            "This language is turned off on this platform. Choose another language."
+        )
+
     def clean_code(self):
         return normalize_newlines(self.cleaned_data["code"])
 
@@ -233,6 +244,11 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
             User.objects.filter(student_filter, role=User.Role.STUDENT).order_by("last_name", "first_name", "email")
         )
 
+        # Only the languages the admin has enabled. A saved test keeps languages
+        # that were turned off later (marked "turned off"), but none can be added.
+        self.saved_languages = list(exam.allowed_languages) if exam.pk else []
+        self.fields["allowed_languages"].choices = enabled_language_choices(keep=self.saved_languages)
+
         if exam.has_password:
             self.fields["exam_password"].label = "New password (optional)"
             self.fields["exam_password"].help_text = "This test has a password. Leave empty to keep it."
@@ -262,6 +278,16 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
 
     def main_fields(self):
         return [self[name] for name in self.MAIN_FIELDS if name in self.fields]
+
+    def clean_allowed_languages(self):
+        languages = self.cleaned_data["allowed_languages"]
+        enabled = enabled_languages()
+        added_off = [code for code in languages if code not in enabled and code not in self.saved_languages]
+        if added_off:
+            raise forms.ValidationError("A language that is turned off on this platform cannot be added.")
+        if not any(code in enabled for code in languages):
+            raise forms.ValidationError("Choose at least one language that is turned on.")
+        return languages
 
     def problem_rows(self):
         """[(problem, checkbox, order box), ...] for the template."""

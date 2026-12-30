@@ -16,6 +16,7 @@ from judge.models import Submission
 from notifications.models import EmailLog
 from problems.models import Exam, Problem, TestCase
 
+from .admin_views import internal_errors_last_day
 from .forms import UserCreateForm, UserEditForm
 from .queue_status import get_queue_status
 
@@ -174,6 +175,7 @@ def manage_home(request):
         },
         "queue": get_queue_status(),
         "email_logs": EmailLog.objects.all()[:10],
+        "internal_errors_day": internal_errors_last_day(),
     }
     return render(request, "dashboard/manage_home.html", context)
 

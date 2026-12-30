@@ -24,6 +24,7 @@ from accounts.models import User
 from accounts.permissions import role_required
 from judge.models import Submission
 from judge.services import RunRateLimited, SubmissionRefused
+from core.platform import is_language_enabled
 from problems.constants import LANGUAGES
 from problems.models import ExamProblem
 
@@ -246,7 +247,10 @@ def _editor_data(attempt, problem):
     starters = {starter.language: starter.code for starter in problem.starter_codes.all()}
     drafts = {draft.language: draft for draft in attempt.code_drafts.filter(problem=problem)}
     languages = []
-    for code in attempt.exam.allowed_languages:
+    # Languages the admin turned off are not offered (the server refuses them too).
+    # If all of the test's languages are off, they stay listed so the page still works.
+    offered = [code for code in attempt.exam.allowed_languages if is_language_enabled(code)]
+    for code in offered or attempt.exam.allowed_languages:
         if code not in names:
             continue
         draft = drafts.get(code)

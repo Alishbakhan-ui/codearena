@@ -310,5 +310,8 @@ def final_submit(attempt, problem, now=None):
         if reason:
             logger.warning("Final submit of attempt %s, problem %s refused: %s", attempt.pk, problem.pk, reason)
             raise FinalSubmitRefused(f"Time is up. Your code could not be submitted: {reason}.")
-        submission = _create_auto_submission(attempt, problem, chosen.language, chosen.code)
+        try:
+            submission = _create_auto_submission(attempt, problem, chosen.language, chosen.code)
+        except SubmissionRefused as error:  # E.g. the language was turned off by the admin.
+            raise FinalSubmitRefused(f"Time is up. Your code could not be submitted: {error}") from error
     return submission, TIME_UP_MESSAGE

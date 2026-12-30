@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Submissions{% endblock %}
+
+{% block content %}
+  <div class="ca-page-head">
+    <div>
+      <h1 class="ca-page-title">Failed and stuck submissions</h1>
+      <p class="ca-page-sub">Internal Errors are never the student's fault: rejudge them once the judge works again. Stuck: queued or running for more than {{ stuck_minutes }} minutes.</p>
+    </div>
+    <div class="ca-page-actions">
+      <form method="post" action="{% url 'manage_submissions_requeue' %}" class="m-0">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary" {% if not stats.stuck %}disabled{% endif %}>
+          <i class="bi bi-arrow-repeat" aria-hidden="true"></i>Requeue stuck ({{ stats.stuck }})
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="ca-stats">
+    <div class="ca-stat"><div class="ca-stat-num">{{ stats.queued }}</div><div class="ca-stat-label">Queued</div></div>
+    <div class="ca-stat"><div class="ca-stat-num">{{ stats.running }}</div><div class="ca-stat-label">Running</div></div>
+    <div class="ca-stat"><div class="ca-stat-num">{{ stats.errors_day }}</div><div class="ca-stat-label">Internal Errors (last 24 h)</div></div>
+    <div class="ca-stat"><div class="ca-stat-num">{{ stats.stuck }}</div><div class="ca-stat-label">Stuck</div></div>
+    <div class="ca-stat">
+      {% if queue.worker == "online" %}
+        <div class="ca-stat-num is-text ca-status-online"><span class="ca-dot" aria-hidden="true"></span>Online</div>
+      {% else %}
+        <div class="ca-stat-num is-text ca-status-offline"><span class="ca-dot" aria-hidden="true"></span>Offline</div>
+      {% endif %}
+      <div class="ca-stat-label">Judge worker</div>
+    </div>
+  </div>
+
+  <ul class="nav ca-tabs">
+    <li class="nav-item">
+      <a class="nav-link {% if tab == 'errors' %}active{% endif %}" href="?tab=errors" {% if tab == 'errors' %}aria-current="page"{% endif %}>
+        <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>Internal errors
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if tab == 'stuck' %}active{% endif %}" href="?tab=stuck" {% if tab == 'stuck' %}aria-current="page"{% endif %}>
+        <i class="bi bi-hourglass-split" aria-hidden="true"></i>Stuck <span class="ca-tab-count">{{ stats.stuck }}</span>
+      </a>
+    </li>
+  </ul>
+
+  <section class="ca-section">
+    {% if rows %}
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="small text-muted">Showing {{ rows|length }} of {{ total }}{% if total > limit %} (the newest {{ limit }}){% endif %}.</span>
+        {% if tab == "errors" %}
+          <form method="post" action="{% url 'manage_submissions_rejudge_all' %}" class="m-0 ms-auto">
+            {% csrf_token %}
+            {% for submission in rows %}<input type="hidden" name="ids" value="{{ submission.pk }}">{% endfor %}
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Rejudge all shown</button>
+          </form>
+        {% endif %}
+      </div>
+      <div class="table-responsive ca-table-wrap">
+        <table class="table ca-table align-middle">
+          <thead>
+            <tr>
+              <th>Time</th><th>User</th><th>Problem</th><th>Test</th><th>Language</th>
+              <th class="text-end">Attempts</th><th>Last message</th><th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for submission in rows %}
+              <tr>
+                <td class="text-muted ca-nowrap ca-num small">{{ submission.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td>{% include "includes/person.html" with person=submission.user sub=submission.user.email %}</td>
+                <td>{{ submission.problem.title }} <span class="small text-muted d-block">{{ submission.get_kind_display }} · {{ submission.get_status_display }}</span></td>
+                <td>{% if submission.exam %}{{ submission.exam.title }}{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                <td class="ca-nowrap">{{ submission.get_language_display }}</td>
+                <td class="text-end ca-num">{{ submission.attempts }}</td>
+                <td class="small text-muted">
+                  {% if submission.compile_output %}<span title="{{ submission.compile_output|truncatechars:500 }}">{{ submission.compile_output|truncatechars:80 }}</span>{% else %}Not stored{% endif %}
+                </td>
+                <td class="text-end ca-nowrap">
+                  <a class="btn btn-sm btn-outline-secondary" href="{% url 'teacher_submission_detail' submission.pk %}">Open</a>
+                  {% if tab == "errors" and submission.kind == "submit" %}
+                    <form method="post" action="{% url 'manage_submission_rejudge' submission.pk %}" class="d-inline">
+                      {% csrf_token %}
+                      <button type="submit" class="btn btn-sm btn-outline-primary">Rejudge</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if tab == "errors" %}<p class="small text-muted mt-2">Runs are never rejudged (they are not scored); queued or running submissions are skipped.</p>{% endif %}
+    {% elif tab == "errors" %}
+      {% include "includes/empty_state.html" with icon="check2-circle" text="No Internal Errors." %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="check2-circle" text="No stuck submissions." %}
+    {% endif %}
+  </section>
+{% endblock %}

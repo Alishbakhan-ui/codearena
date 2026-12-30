@@ -170,3 +170,7 @@ AI_ENABLED = env.bool("AI_ENABLED", default=False)
 AI_PROVIDER = env("AI_PROVIDER", default="")
 AI_API_KEY = env("AI_API_KEY", default="")
 AI_MODEL = env("AI_MODEL", default="")
+
+# --- Version (shown on /manage/settings/; optional) -----------------------
+APP_VERSION = env("APP_VERSION", default="")
+APP_COMMIT = env("APP_COMMIT", default="")

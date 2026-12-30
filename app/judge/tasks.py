@@ -11,6 +11,7 @@ import logging
 
 import docker
 from celery import Task, shared_task
+from docker.errors import ImageNotFound
 from celery.signals import worker_ready
 from django.db import OperationalError, transaction
 from django.db.models import F
@@ -22,7 +23,7 @@ from .constants import Verdict
 from .formatting import format_memory
 from .judging import evaluate_code, overall_verdict
 from .models import Submission, TestResult
-from .runner import RunnerError, cleanup_leftover_sandboxes
+from .runner import GCC_IMAGE, PYTHON_IMAGE, RunnerError, cleanup_leftover_sandboxes
 from .scoring import PARTIAL, ScoredTest, calculate_test_score
 
 logger = logging.getLogger(__name__)
@@ -249,3 +250,24 @@ def ping_docker():
     except Exception as error:
         logger.warning("Docker ping failed: %s", error)
         return False
+
+
+@shared_task
+def check_runner_images():
+    """Used by /manage/settings/: are the runner images built? Returns {image name: True/False}."""
+    found = {}
+    try:
+        client = docker.from_env(timeout=2)
+        try:
+            for image in (PYTHON_IMAGE, GCC_IMAGE):
+                try:
+                    client.images.get(image)
+                    found[image] = True
+                except ImageNotFound:
+                    found[image] = False
+        finally:
+            client.close()
+    except Exception as error:
+        logger.warning("Runner image check failed: %s", error)
+        return {}
+    return found

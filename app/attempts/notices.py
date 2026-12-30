@@ -2,8 +2,10 @@
 Exam emails (task 5C-2). All of them go through notifications.emails.queue_email,
 so they are sent by the Celery send_email_task and logged in EmailLog.
 
-- notify_assigned(exam)         "Test assigned": once per assigned active student (ExamNotice),
-                                when the test is published or students are added to a published test
+- notify_assigned(exam, students=None)
+                                "Test assigned": once per assigned active student (ExamNotice),
+                                when the test is published (all assigned students) or students are
+                                added to a published test (students=only the ones just added)
 - schedule_reminder(exam)       queues tasks.send_exam_reminder for opens_at - 1 hour
 - send_reminders(exam_id, ...)  run by that task: re-checks everything, once per student (ExamNotice)
 - notify_submission_received    after a Submit in a test: at most one per student and problem per 10 minutes
@@ -95,16 +97,26 @@ def _exam_context(exam, student):
 
 # --- Test assigned ---------------------------------------------------------------------------
 
-def notify_assigned(exam):
+def notify_assigned(exam, students=None):
     """
     Email every assigned active student of a published test who has not had the
     "test assigned" email yet. Returns how many emails were queued.
+
+    students: only these students (users or pks), e.g. the ones just added by the
+    test form or a CSV import, so students who were already on the test are never
+    emailed by that change. None means every assigned student (used on publish).
     """
     try:
         if not exam.is_published:
             return 0
+        recipients = _assigned_students(exam)
+        if students is not None:
+            pks = [getattr(student, "pk", student) for student in students]
+            if not pks:
+                return 0
+            recipients = recipients.filter(pk__in=pks)
         queued = 0
-        for student in _assigned_students(exam):
+        for student in recipients:
             if not _claim(exam, student, ExamNotice.Kind.ASSIGNED):
                 continue
             context = _exam_context(exam, student)

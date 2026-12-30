@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Audit log{% endblock %}
+
+{% block content %}
+  <div class="ca-page-head">
+    <div>
+      <h1 class="ca-page-title">Audit log</h1>
+      <p class="ca-page-sub">Who did what, newest first. Read only: entries can never be changed or deleted. Times are Pakistan time.</p>
+    </div>
+    <div class="ca-page-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'manage_audit_csv' %}{% if filter_query %}?{{ filter_query }}{% endif %}"><i class="bi bi-download" aria-hidden="true"></i>Download CSV</a>
+    </div>
+  </div>
+
+  <form method="get" action="{% url 'manage_audit' %}" class="d-flex flex-wrap align-items-end gap-2 mb-4">
+    {% for field in form %}
+      <div>
+        <label class="form-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="d-flex flex-wrap gap-2">
+      <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-funnel" aria-hidden="true"></i>Filter</button>
+      <a class="btn btn-link" href="{% url 'manage_audit' %}">Clear</a>
+    </div>
+  </form>
+
+  <section class="ca-section">
+    {% if page.object_list %}
+      <div class="table-responsive ca-table-wrap">
+        <table class="table ca-table align-middle">
+          <thead>
+            <tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr>
+          </thead>
+          <tbody>
+            {% for entry in page.object_list %}
+              <tr>
+                <td class="text-muted ca-nowrap ca-num small">{{ entry.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td>{% include "includes/person.html" with person=entry.actor sub=entry.actor.email %}</td>
+                <td><span class="ca-badge ca-badge-tag">{{ entry.get_action_display }}</span></td>
+                <td class="ca-nowrap small">{% if entry.target_type %}{{ entry.target_type }} <span class="ca-num">#{{ entry.target_id }}</span>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+                <td class="small">
+                  {{ entry.summary|default:"–" }}
+                  {% if entry.details %}
+                    <details class="mt-1">
+                      <summary class="text-muted">Show details</summary>
+                      <pre class="ca-code mt-2 mb-0">{{ entry.details_json }}</pre>
+                    </details>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if page.has_other_pages %}
+        <nav class="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Pages">
+          {% if page.has_previous %}
+            <a class="btn btn-sm btn-outline-secondary" href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page.previous_page_number }}"><i class="bi bi-chevron-left" aria-hidden="true"></i>Newer</a>
+          {% endif %}
+          <span class="small text-muted ca-num">Page {{ page.number }} of {{ page.paginator.num_pages }} ({{ page.paginator.count }} entries)</span>
+          {% if page.has_next %}
+            <a class="btn btn-sm btn-outline-secondary" href="?{% if filter_query %}{{ filter_query }}&{% endif %}page={{ page.next_page_number }}">Older<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i></a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      {% include "includes/empty_state.html" with icon="journal-text" text="No audit entries match these filters." %}
+    {% endif %}
+  </section>
+{% endblock %}
