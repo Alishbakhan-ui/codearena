@@ -64,49 +64,30 @@
     </div>
   </div>
 
-  {# ---------- What students see ---------- #}
+  {# ---------- What students see: one switch per setting (includes/toggle_form.html) ---------- #}
+  {% url 'exam_results_settings' exam.pk as settings_url %}
   <section class="ca-section">
     <div class="ca-section-head"><h2>What students see</h2><span class="ca-section-sub">Only while the results are released</span></div>
     <ul class="ca-list">
       <li>
         <div class="ca-min-0">
-          <span class="fw-semibold">Show standings to students</span>
+          <span class="fw-semibold" id="ca-setting-standings">Show standings to students</span>
           <div class="small text-muted">A table with rank, name and total of everyone who started the test.</div>
         </div>
-        <form method="post" action="{% url 'exam_results_settings' exam.pk %}" class="m-0 d-flex align-items-center gap-2">
-          {% csrf_token %}
-          <input type="hidden" name="setting" value="standings">
-          {% if exam.show_standings %}
-            <span class="ca-badge ca-badge-success">On</span>
-            <input type="hidden" name="value" value="off">
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn off<span class="visually-hidden"> standings</span></button>
-          {% else %}
-            <span class="ca-badge ca-badge-muted">Off</span>
-            <input type="hidden" name="value" value="on">
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn on<span class="visually-hidden"> standings</span></button>
-          {% endif %}
-        </form>
+        {% include "includes/toggle_form.html" with action=settings_url setting="standings" on=exam.show_standings label_id="ca-setting-standings" %}
       </li>
       <li>
         <div class="ca-min-0">
-          <span class="fw-semibold">Show AI feedback to students</span>
+          <span class="fw-semibold" id="ca-setting-ai-feedback">Show AI feedback to students</span>
           <div class="small text-muted">The AI judge comes later. This setting is saved now and respected then.</div>
         </div>
-        <form method="post" action="{% url 'exam_results_settings' exam.pk %}" class="m-0 d-flex align-items-center gap-2">
-          {% csrf_token %}
-          <input type="hidden" name="setting" value="ai_feedback">
-          {% if exam.show_ai_feedback %}
-            <span class="ca-badge ca-badge-success">On</span>
-            <input type="hidden" name="value" value="off">
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn off<span class="visually-hidden"> AI feedback</span></button>
-          {% else %}
-            <span class="ca-badge ca-badge-muted">Off</span>
-            <input type="hidden" name="value" value="on">
-            <button type="submit" class="btn btn-sm btn-outline-secondary">Turn on<span class="visually-hidden"> AI feedback</span></button>
-          {% endif %}
-        </form>
+        {% include "includes/toggle_form.html" with action=settings_url setting="ai_feedback" on=exam.show_ai_feedback label_id="ca-setting-ai-feedback" %}
       </li>
     </ul>
+    <p class="small text-muted mt-2 mb-0">
+      During the test, students see: <strong>{{ exam.get_during_test_feedback_display }}</strong>.
+      <a href="{% url 'exam_edit' exam.pk %}">Change it in the test settings</a>.
+    </p>
   </section>
 
   {# ---------- Tabs ---------- #}

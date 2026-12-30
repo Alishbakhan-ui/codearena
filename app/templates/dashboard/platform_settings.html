@@ -8,7 +8,7 @@
       <h1 class="ca-page-title">Settings</h1>
       <p class="ca-page-sub">
         Platform-wide settings.
-        {% if settings_row.updated_by %}Last changed by {{ settings_row.updated_by.display_name }} on {{ settings_row.updated_at|date:"Y-m-d H:i" }}.{% endif %}
+        {% if settings_row.updated_by %}Last changed by {{ settings_row.updated_by.display_name }} on {{ settings_row.updated_at|ca_datetime }}.{% endif %}
       </p>
     </div>
   </div>

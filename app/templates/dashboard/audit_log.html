@@ -37,7 +37,7 @@
           <tbody>
             {% for entry in page.object_list %}
               <tr>
-                <td class="text-muted ca-nowrap ca-num small">{{ entry.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td class="text-muted ca-nowrap ca-num small">{{ entry.created_at|ca_datetime:"seconds" }}</td>
                 <td>{% include "includes/person.html" with person=entry.actor sub=entry.actor.email %}</td>
                 <td><span class="ca-badge ca-badge-tag">{{ entry.get_action_display }}</span></td>
                 <td class="ca-nowrap small">{% if entry.target_type %}{{ entry.target_type }} <span class="ca-num">#{{ entry.target_id }}</span>{% else %}<span class="text-muted">–</span>{% endif %}</td>

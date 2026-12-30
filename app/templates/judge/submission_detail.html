@@ -24,7 +24,7 @@
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small text-muted">
         {% include "includes/person.html" with person=submission.user sub=None %}
         <span>· {{ submission.get_kind_display }} · {{ submission.get_language_display }} ·
-          <span class="ca-num">{{ submission.created_at|date:"Y-m-d H:i:s" }}</span></span>
+          <span class="ca-num">{{ submission.created_at|ca_datetime:"seconds" }}</span></span>
         {% if manage_exam %}<span>· {{ submission.problem.title }} in <a href="{% url 'exam_results' exam.pk %}">{{ exam.title }}</a></span>{% endif %}
         {% if submission.auto_submitted %}{% include "judge/includes/auto_tag.html" %}{% endif %}
         {% if submission.flagged_for_review %}<span class="ca-badge ca-badge-danger"><i class="bi bi-flag-fill" aria-hidden="true"></i>Flagged</span>{% endif %}
@@ -126,7 +126,7 @@
         <section class="ca-section">
           <div class="ca-section-head">
             <h2>Feedback</h2>
-            {% if submission.feedback_updated_at %}<span class="ca-section-sub">Saved <span class="ca-num">{{ submission.feedback_updated_at|date:"Y-m-d H:i" }}</span></span>{% endif %}
+            {% if submission.feedback_updated_at %}<span class="ca-section-sub">Saved <span class="ca-num">{{ submission.feedback_updated_at|ca_datetime }}</span></span>{% endif %}
           </div>
           <form method="post" action="{% url 'teacher_submission_feedback' submission.pk %}">
             {% csrf_token %}
@@ -142,7 +142,7 @@
                 <li>
                   <span>{% include "judge/includes/verdict_badge.html" with verdict=item.verdict verdict_status=None %}
                     <span class="ca-num ms-1">{% if item.test_score is not None %}{{ item.test_score|floatformat:"-2" }} / {{ submission.problem.marks }}{% else %}–{% endif %}</span></span>
-                  <span class="small text-muted ca-num">{{ item.judged_at|date:"Y-m-d H:i:s" }}</span>
+                  <span class="small text-muted ca-num">{{ item.judged_at|ca_datetime:"seconds" }}</span>
                 </li>
               {% endfor %}
             </ul>

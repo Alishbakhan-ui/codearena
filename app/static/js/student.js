@@ -349,37 +349,60 @@
   var SHORT_LIMIT = 200;
   var FULL_LIMIT = 10000;
 
-  var VERDICTS = {
-    AC: ["ca-v-ac", "AC", "Accepted"],
-    WA: ["ca-v-wa", "WA", "Wrong Answer"],
-    RE: ["ca-v-re", "RE", "Runtime Error"],
-    CE: ["ca-v-ce", "CE", "Compilation Error"],
-    TLE: ["ca-v-limit", "TLE", "Time Limit Exceeded"],
-    MLE: ["ca-v-limit", "MLE", "Memory Limit Exceeded"],
-    OLE: ["ca-v-limit", "OLE", "Output Limit Exceeded"],
-    IE: ["ca-v-ie", "System error", "System error, not your fault, please submit again"]
+  /* Verdicts in words for students. The solve page sends the table from
+     judge/student_words.py (json_script "ca-verdict-words", with this problem's
+     limits in the hints), so the words match the pages. The copy below is only
+     a fallback if that data is missing. */
+  var WORDS = {
+    AC: { css: "ca-v-ac", words: "Accepted", hint: "" },
+    WA: { css: "ca-v-wa", words: "Wrong answer", hint: "Your output was different from the expected output." },
+    RE: { css: "ca-v-re", words: "Error while running", hint: "Your program stopped with an error while it was running." },
+    CE: { css: "ca-v-ce", words: "Compilation error", hint: "Your code could not be compiled. The compiler output shows the line with the mistake." },
+    TLE: { css: "ca-v-limit", words: "Too slow (time limit)", hint: "Your program took longer than the time limit." },
+    MLE: { css: "ca-v-limit", words: "Too much memory", hint: "Your program used more than the memory limit." },
+    OLE: { css: "ca-v-limit", words: "Too much output", hint: "Your program printed more output than is allowed." },
+    IE: { css: "ca-v-ie", words: "System error (not your fault)", hint: "Something went wrong on our side. Please submit again: it does not count toward your limit." }
   };
+  (function loadWords() {
+    var node = document.getElementById("ca-verdict-words");
+    if (!node) return;
+    try {
+      var data = JSON.parse(node.textContent);
+      Object.keys(data || {}).forEach(function (code) {
+        if (data[code] && data[code].words) WORDS[code] = data[code];
+      });
+    } catch (error) {
+      /* Keep the fallback words. */
+    }
+  })();
 
-  // Same look as templates/judge/includes/verdict_badge.html.
+  // Same look as templates/judge/includes/student_verdict.html: the words, then the short code small.
   function verdictBadge(verdict, status) {
-    var known = VERDICTS[verdict] || (status === "internal_error" ? VERDICTS.IE : null);
-    if (known) {
-      var badge = el("span", "ca-verdict " + known[0], known[1]);
-      badge.title = known[2];
-      if (known[1] !== known[2]) badge.appendChild(el("span", "visually-hidden", " (" + known[2] + ")"));
-      return badge;
+    if (!verdict && status === "internal_error") verdict = "IE";
+    var info = verdict ? WORDS[verdict] : null;
+    if (info) {
+      var wrap = el("span", "ca-sv");
+      wrap.appendChild(el("span", "ca-verdict ca-sv-word " + info.css, info.words));
+      var code = el("span", "ca-sv-code", verdict);
+      code.setAttribute("aria-hidden", "true");
+      wrap.appendChild(code);
+      return wrap;
     }
     if (verdict) return el("span", "ca-verdict ca-v-other", verdict);
     if (status === "queued" || status === "running") {
-      var pending = el("span", "ca-verdict ca-v-pending");
+      var pending = el("span", "ca-verdict ca-sv-word ca-v-pending");
       var spinner = el("span", "spinner-border");
       spinner.setAttribute("aria-hidden", "true");
       pending.appendChild(spinner);
-      pending.appendChild(document.createTextNode(status === "queued" ? "Queued" : "Running"));
-      pending.title = status === "queued" ? "Waiting for the judge" : "The judge is running your code";
+      pending.appendChild(document.createTextNode(status === "queued" ? "Waiting for the judge" : "Being judged"));
       return pending;
     }
     return el("span", "text-muted", "–");
+  }
+
+  function verdictHint(verdict) {
+    var info = verdict ? WORDS[verdict] : null;
+    return info && info.hint ? info.hint : "";
   }
 
   function truncate(text, limit) {
@@ -427,7 +450,7 @@
   var STRIP_MAX = 60;
 
   function stripCell(number, hidden, verdict, missing) {
-    var name = verdict === "IE" ? "System error" : (VERDICTS[verdict] ? VERDICTS[verdict][2] : verdict);
+    var name = WORDS[verdict] ? WORDS[verdict].words : verdict;
     var label = verdict
       ? "Test " + number + ", " + (hidden ? "hidden" : "public") + ", " + name
       : "Test " + number + ", " + missing;
@@ -494,13 +517,38 @@
       title.appendChild(autoTag);
     }
     head.appendChild(title);
+    var visibility = data.visibility || "full";
+    // "submitted" (the test's "During the test" setting): the server sent no verdict,
+    // no counts and no test details, only the message. A system error is still shown.
+    if (visibility === "submitted" && !data.internal_error) {
+      if (data.done) {
+        var sent = el("span", "ca-pstatus is-submitted");
+        var sentIcon = el("i", "bi bi-send-check");
+        sentIcon.setAttribute("aria-hidden", "true");
+        sent.appendChild(sentIcon);
+        sent.appendChild(document.createTextNode("Submitted"));
+        head.appendChild(sent);
+      } else {
+        head.appendChild(verdictBadge("", data.status));
+      }
+      body.appendChild(head);
+      body.appendChild(el("p", "ca-result-pad mb-0", data.message));
+      return;
+    }
     head.appendChild(verdictBadge(data.verdict, data.status));
     body.appendChild(head);
 
-    if (data.kind !== "run" || data.total) {
+    // One plain sentence under a failed result.
+    var hint = data.done && !data.internal_error && data.verdict !== "AC" ? verdictHint(data.verdict) : "";
+    if (hint) body.appendChild(el("p", "ca-sv-hint ca-result-pad mb-0", hint));
+
+    if (visibility === "full" && (data.kind !== "run" || data.total)) {
       var stripRow = el("div", "ca-result-pad");
       stripRow.appendChild(resultStrip(data));
       body.appendChild(stripRow);
+    } else if (visibility === "verdict" && data.done && !data.internal_error) {
+      body.appendChild(el("p", "ca-result-pad mb-0 fw-semibold", "Passed " + data.passed + " of " + data.total + " tests."));
+      body.appendChild(el("p", "ca-result-pad small text-muted mb-0", "During this test you see the verdict and how many tests passed. The result of every test is shown when your teacher releases the results."));
     }
 
     var line = el("div", "ca-result-meta");
@@ -512,10 +560,11 @@
     }
     statusNode.appendChild(document.createTextNode(data.internal_error ? "System error" : data.status_display));
     line.appendChild(meta("Status", statusNode));
-    line.appendChild(meta("Verdict", data.internal_error ? "System error" : (data.verdict_display || "–")));
-    line.appendChild(meta("Max time", data.max_time_ms + " ms (limit " + data.time_limit_ms + ")"));
-    if (data.memory_limit_mb !== undefined) {
-      line.appendChild(meta("Peak memory", formatMemory(data.max_memory_kb) + " (limit " + data.memory_limit_mb + " MB)"));
+    if (data.max_time_ms !== null && data.max_time_ms !== undefined) {
+      line.appendChild(meta("Longest time", data.max_time_ms + " ms (limit " + data.time_limit_ms + ")"));
+    }
+    if (data.memory_limit_mb !== undefined && data.max_memory_kb !== null && data.max_memory_kb !== undefined) {
+      line.appendChild(meta("Most memory", formatMemory(data.max_memory_kb) + " (limit " + data.memory_limit_mb + " MB)"));
     }
     body.appendChild(line);
 

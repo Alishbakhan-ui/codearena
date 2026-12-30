@@ -26,6 +26,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
+from core.timefmt import format_datetime
 from notifications.emails import queue_email
 from notifications.models import EmailLog
 from problems.models import Exam
@@ -50,7 +51,8 @@ def one_line(text, limit=SUBJECT_MAX):
 
 
 def karachi_time(moment):
-    return timezone.localtime(moment, KARACHI).strftime("%a %d %b %Y, %H:%M")
+    """ "Wed 30 Dec 2026, 11:30 PM" (core/timefmt.py, Pakistan time)."""
+    return format_datetime(moment, weekday=True)
 
 
 def _queue(to_email, subject, template_name, context, email_type):

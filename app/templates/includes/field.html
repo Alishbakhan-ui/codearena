@@ -1,6 +1,8 @@
 {% comment %}
   Renders one form field (`field`) with its label, help text and errors.
   The Bootstrap CSS classes are added in BootstrapFormMixin (accounts/forms.py).
+  A list of checkboxes or radio buttons is a fieldset: one choice per line
+  (box, then its label), aligned with the other fields.
 {% endcomment %}
 {% if field.is_hidden %}
   {{ field }}
@@ -11,6 +13,20 @@
     {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
     {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
   </div>
+{% elif field.widget_type == "checkboxselectmultiple" or field.widget_type == "radioselect" %}
+  <fieldset class="ca-choice-group mb-3"{% if field.help_text %} aria-describedby="{{ field.auto_id }}_help"{% endif %}>
+    <legend class="form-label">{{ field.label }}</legend>
+    {% if field.help_text %}<div class="form-text mt-0 mb-2" id="{{ field.auto_id }}_help">{{ field.help_text|safe }}</div>{% endif %}
+    <div class="ca-choice-list">
+      {% for choice in field %}
+        <div class="form-check">
+          {{ choice.tag }}
+          <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+        </div>
+      {% endfor %}
+    </div>
+    {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+  </fieldset>
 {% else %}
   <div class="mb-3">
     <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
