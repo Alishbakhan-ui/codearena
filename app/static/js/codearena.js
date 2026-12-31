@@ -9,6 +9,9 @@
   4. Split workspace (solve page, Try code): a drag handle between the two
      columns. Mouse, touch and pen drag it; the arrow keys move it by 2%,
      Home/End to the limits. The width is remembered in localStorage.
+  5. Sections folded on small screens (<details data-ca-open-wide>): open on
+     wide screens (1200px+, where the solve page is a split view), folded
+     below. Without JavaScript they stay open.
 
   localStorage can throw (private mode, blocked storage), so every access is
   wrapped in try/catch and the page still works without it.
@@ -226,4 +229,10 @@
 
   var splits = document.querySelectorAll("[data-ca-split]");
   for (var sp = 0; sp < splits.length; sp++) initSplit(splits[sp]);
+
+  /* ---- 5. Open on wide screens, folded on small ones ------------------ */
+
+  var wide = window.matchMedia ? window.matchMedia("(min-width: 1200px)").matches : true;
+  var folds = document.querySelectorAll("details[data-ca-open-wide]");
+  for (var fd = 0; fd < folds.length; fd++) folds[fd].open = wide;
 })();

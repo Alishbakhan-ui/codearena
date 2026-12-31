@@ -1,10 +1,15 @@
 {% comment %}
   Exam integrity, only while an attempt is running (static/js/student.js):
-  each time the page is hidden or the window loses focus (at most once per
-  second) the server is told, and on return a warning bar shows the count.
-  The server counts, stores a TabSwitchEvent and flags the attempt after 3.
+  - each time the page is hidden or the window loses focus (at most once per
+    second) the server is told, and on return a warning bar shows the count.
+    The server counts, stores a TabSwitchEvent and flags the attempt after 3;
+  - a blocked paste or drop in the editor is recorded (at most one per 2 s);
+  - leaving fullscreen (optional, started with the "Start in fullscreen"
+    button on the test page) is recorded and a bar offers to go back.
+  Tab switches only are counted; the teacher sees every event with its time.
+  Nothing happens to the student automatically.
 {% endcomment %}<div data-ca-integrity data-url="{% url 'student_test_tab_switch' attempt.exam_id %}"
-     data-count="{{ attempt.tab_switch_count }}">
+     data-count="{{ attempt.tab_switch_count }}" data-attempt="{{ attempt.pk }}">
   {% csrf_token %}
   <div class="alert alert-warning ca-switch-bar" role="alert" hidden data-ca-switch-bar>
     <i class="ca-alert-icon bi bi-exclamation-triangle" aria-hidden="true"></i>
@@ -13,5 +18,13 @@
       <span class="d-block small text-muted">Your teacher can see this. Stay on this page until you finish the test.</span>
     </div>
     <button type="button" class="btn-close" aria-label="Close" data-ca-switch-close></button>
+  </div>
+  <div class="ca-fs-bar" role="status" hidden data-ca-fs-bar>
+    <i class="bi bi-fullscreen-exit" aria-hidden="true"></i>
+    <span class="ca-fs-text" data-ca-fs-text>You left fullscreen. This is recorded.</span>
+    <button type="button" class="btn btn-sm btn-primary" data-ca-fs-return>
+      <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>Return to fullscreen
+    </button>
+    <button type="button" class="btn-close" aria-label="Close" data-ca-fs-close></button>
   </div>
 </div>

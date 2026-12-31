@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Import students: done{% endblock %}
+
+{% block content %}
+  <div class="ca-page-head">
+    <div class="ca-min-0">
+      <h1 class="ca-page-title">Import finished</h1>
+      <p class="ca-page-sub">From {{ result.file_name }}{% if result.exam_title %}, assigned to "{{ result.exam_title }}"{% endif %}.</p>
+    </div>
+    <div class="ca-page-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'user_list' %}?role=student"><i class="bi bi-people" aria-hidden="true"></i>Students</a>
+      <a class="btn btn-primary" href="{% url 'user_import' %}"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>Import another file</a>
+    </div>
+  </div>
+
+  <div class="ca-stats">
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ result.created }}</div>
+      <div class="ca-stat-label">Created (welcome email queued)</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ result.skipped }}</div>
+      <div class="ca-stat-label">Skipped: already had an account</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ result.errors }}</div>
+      <div class="ca-stat-label">Errors: not imported</div>
+    </div>
+    {% if result.exam_title %}
+      <div class="ca-stat">
+        <div class="ca-stat-num">{{ result.assigned_emails }}</div>
+        <div class="ca-stat-label">"Test assigned" emails queued</div>
+      </div>
+    {% endif %}
+  </div>
+  <p><a href="{% url 'manage_home' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to the admin dashboard</a></p>
+{% endblock %}

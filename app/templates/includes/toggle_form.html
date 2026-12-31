@@ -1,0 +1,19 @@
+{% comment %}
+  One on/off switch that saves at once: a real form POST with CSRF (no JavaScript).
+  The button is the switch: role="switch" + aria-checked, its name comes from
+  the setting's title (label_id), and the state is written in words (On / Off).
+  Pressing it posts the opposite value, so one click flips the setting.
+
+  Parameters: action (URL), setting (the "setting" field), on (current state),
+  label_id (id of the element with the setting's name).
+{% endcomment %}<form method="post" action="{{ action }}" class="m-0">
+  {% csrf_token %}
+  <input type="hidden" name="setting" value="{{ setting }}">
+  <input type="hidden" name="value" value="{% if on %}off{% else %}on{% endif %}">
+  <button type="submit" class="ca-toggle{% if on %} is-on{% endif %}" role="switch"
+          aria-checked="{% if on %}true{% else %}false{% endif %}" aria-labelledby="{{ label_id }}"
+          title="{% if on %}On. Press to turn off.{% else %}Off. Press to turn on.{% endif %}">
+    <span class="ca-toggle-track" aria-hidden="true"><span class="ca-toggle-thumb"></span></span>
+    <span class="ca-toggle-text" aria-hidden="true">{% if on %}On{% else %}Off{% endif %}</span>
+  </button>
+</form>

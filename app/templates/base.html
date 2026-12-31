@@ -53,6 +53,22 @@
                  {% if section == 'users' %}aria-current="page"{% endif %}>
                 <i class="bi bi-people" aria-hidden="true"></i>Users
               </a>
+              <a class="ca-nav-link {% if section == 'import' %}active{% endif %}" href="{% url 'user_import' %}"
+                 {% if section == 'import' %}aria-current="page"{% endif %}>
+                <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>Import students
+              </a>
+              <a class="ca-nav-link {% if section == 'settings' %}active{% endif %}" href="{% url 'manage_settings' %}"
+                 {% if section == 'settings' %}aria-current="page"{% endif %}>
+                <i class="bi bi-gear" aria-hidden="true"></i>Settings
+              </a>
+              <a class="ca-nav-link {% if section == 'admin_submissions' %}active{% endif %}" href="{% url 'manage_submissions' %}"
+                 {% if section == 'admin_submissions' %}aria-current="page"{% endif %}>
+                <i class="bi bi-exclamation-octagon" aria-hidden="true"></i>Submissions
+              </a>
+              <a class="ca-nav-link {% if section == 'audit' %}active{% endif %}" href="{% url 'manage_audit' %}"
+                 {% if section == 'audit' %}aria-current="page"{% endif %}>
+                <i class="bi bi-journal-text" aria-hidden="true"></i>Audit log
+              </a>
               {% if user.is_staff %}
                 <a class="ca-nav-link" href="{% url 'admin:index' %}">
                   <i class="bi bi-sliders" aria-hidden="true"></i>Django admin

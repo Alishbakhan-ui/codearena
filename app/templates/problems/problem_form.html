@@ -24,6 +24,25 @@
         </section>
       {% endfor %}
 
+      {# Folded: the defaults suit most problems. Opened by the server when a field inside has an error. #}
+      {% with has_errors=form.advanced_has_errors %}
+        <details class="ca-advanced ca-section"{% if has_errors %} open{% endif %}>
+          <summary class="ca-advanced-summary">
+            <span class="ca-advanced-title">Advanced settings</span>
+            <span class="ca-advanced-hint">Defaults are fine for most problems.</span>
+            {% if has_errors %}<span class="ca-badge ca-badge-danger ca-badge-sm"><i class="bi bi-exclamation-circle" aria-hidden="true"></i>Check these fields</span>{% endif %}
+          </summary>
+          <div class="ca-advanced-body">
+            {% for group_title, fields in form.advanced_groups %}
+              <h3 class="ca-advanced-group">{{ group_title }}</h3>
+              {% for field in fields %}
+                {% include "includes/field.html" %}
+              {% endfor %}
+            {% endfor %}
+          </div>
+        </details>
+      {% endwith %}
+
       <div class="d-flex flex-wrap gap-2">
         <button type="submit" class="btn btn-primary">Save</button>
         {% if problem %}

@@ -2,23 +2,31 @@
 The rules of the student side, checked on the server (views only call these).
 
 - join_exam:          access code (+ password) -> an ExamAttempt
-- start_attempt:      starts the timer
+- start_attempt:      starts the timer (only after the integrity notice was accepted)
+                      and schedules the server auto-submit (attempts/autosubmit.py)
 - submit_code:        Run / Submit inside a running attempt (uses judge.services)
 - save_draft:         autosave
 - record_tab_switch:  counts tab switches and flags the attempt after 3
+- record_integrity_event: tab switches, blocked paste attempts, fullscreen exits
 """
+import logging
+
 from datetime import timedelta
 
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
+from core.timefmt import format_datetime
 from judge.models import Submission
 from judge.services import SubmissionRefused, create_submission
 from problems.constants import MAX_CODE_CHARS
 from problems.models import Exam
 
+from .grading import attempt_result
 from .models import FLAG_AFTER_TAB_SWITCHES, CodeDraft, ExamAttempt, TabSwitchEvent
+
+logger = logging.getLogger(__name__)
 
 # Wrong access codes / passwords: at most this many per student in JOIN_WINDOW_SECONDS.
 MAX_JOIN_FAILURES = 10
@@ -34,7 +42,7 @@ class AttemptClosed(SubmissionRefused):
 
 
 def _local(moment):
-    return timezone.localtime(moment).strftime("%d %b %Y, %H:%M")
+    return format_datetime(moment)
 
 
 # --- Joining -----------------------------------------------------------------
@@ -87,14 +95,23 @@ def join_exam(student, access_code, password=""):
 
 # --- Starting and finishing --------------------------------------------------
 
-def start_attempt(attempt):
-    """Start the timer. Raises JoinRefused if the test cannot be started now."""
+RULES_NOT_ACCEPTED = "Tick the box to confirm you have read the notice about recorded events, then start the test."
+
+
+def start_attempt(attempt, accepted_rules=False):
+    """
+    Start the timer. Raises JoinRefused if the test cannot be started now, or
+    if the student did not accept the integrity notice (accepted_rules).
+    Schedules the server auto-submit for ends_at + a few seconds.
+    """
     with transaction.atomic():
         attempt = ExamAttempt.objects.select_for_update().select_related("exam").get(pk=attempt.pk)
         if attempt.started_at is not None:
             return attempt
         exam = attempt.exam
         now = timezone.now()
+        if not accepted_rules:
+            raise JoinRefused(RULES_NOT_ACCEPTED)
         if not exam.is_published:
             raise JoinRefused("This test is not available any more. Ask your teacher.")
         if now < exam.opens_at:
@@ -103,7 +120,13 @@ def start_attempt(attempt):
             raise JoinRefused("This test has already ended.")
         attempt.started_at = now
         attempt.ends_at = min(now + timedelta(minutes=exam.duration_minutes), exam.closes_at)
-        attempt.save(update_fields=["started_at", "ends_at"])
+        attempt.accepted_rules_at = now
+        attempt.save(update_fields=["started_at", "ends_at", "accepted_rules_at"])
+
+        from .autosubmit import schedule_autosubmit  # Imported here: autosubmit.py imports this module.
+
+        attempt_id, ends_at = attempt.pk, attempt.ends_at
+        transaction.on_commit(lambda: schedule_autosubmit(attempt_id, ends_at))
     return attempt
 
 
@@ -156,6 +179,13 @@ def submit_code(attempt, problem, language, code, kind, custom_input=""):
         if attempt.flagged_for_review:
             Submission.objects.filter(pk=submission.pk).update(flagged_for_review=True)
             submission.flagged_for_review = True
+
+    if kind == Submission.Kind.SUBMIT:
+        # "Submission received" email (at most one per problem per 10 minutes).
+        # Never raises: a failed email must not fail the Submit.
+        from .notices import notify_submission_received
+
+        notify_submission_received(submission)
     return submission
 
 
@@ -177,10 +207,45 @@ def save_draft(attempt, problem, language, code):
 
 # --- Tab switches ------------------------------------------------------------
 
+class InvalidEventType(ValueError):
+    """The integrity event type is not one of TabSwitchEvent.EventType."""
+
+
+# The same event reported again within this time is stored once.
+EVENT_MIN_GAP = {
+    TabSwitchEvent.EventType.TAB_SWITCH: timedelta(seconds=1),  # blur + hidden are one switch.
+    TabSwitchEvent.EventType.PASTE_ATTEMPT: timedelta(seconds=2),
+    TabSwitchEvent.EventType.FULLSCREEN_EXIT: timedelta(seconds=1),
+}
+
+
+def record_integrity_event(attempt, event_type, kind=""):
+    """
+    Store one integrity event of a running attempt (see TabSwitchEvent).
+    Tab switches go through record_tab_switch (count + flag); paste attempts
+    and fullscreen exits are only stored. Raises InvalidEventType for an
+    unknown type. Returns the updated attempt.
+    """
+    if event_type not in TabSwitchEvent.EventType.values:
+        raise InvalidEventType(event_type)
+    if event_type == TabSwitchEvent.EventType.TAB_SWITCH:
+        return record_tab_switch(attempt, kind)
+    with transaction.atomic():
+        attempt = ExamAttempt.objects.select_for_update().select_related("exam").get(pk=attempt.pk)
+        if not attempt.is_running():
+            return attempt
+        last = attempt.tab_switches.filter(event_type=event_type).order_by("-created_at").first()
+        if last is not None and timezone.now() - last.created_at < EVENT_MIN_GAP[event_type]:
+            return attempt
+        TabSwitchEvent.objects.create(attempt=attempt, kind="", event_type=event_type)
+    return attempt
+
+
 def record_tab_switch(attempt, kind):
     """
     Count one tab switch (at most one per second). From the 3rd on, the attempt
     and all its submissions are flagged for the teacher. Nothing else happens.
+    Paste attempts and fullscreen exits are not counted here.
     Returns the updated attempt.
     """
     if kind not in TabSwitchEvent.Kind.values:
@@ -189,11 +254,14 @@ def record_tab_switch(attempt, kind):
         attempt = ExamAttempt.objects.select_for_update().select_related("exam").get(pk=attempt.pk)
         if not attempt.is_running():
             return attempt
-        last = attempt.tab_switches.order_by("-created_at").first()
-        if last is not None and timezone.now() - last.created_at < timedelta(seconds=1):
+        last = (
+            attempt.tab_switches.filter(event_type=TabSwitchEvent.EventType.TAB_SWITCH)
+            .order_by("-created_at").first()
+        )
+        if last is not None and timezone.now() - last.created_at < EVENT_MIN_GAP[TabSwitchEvent.EventType.TAB_SWITCH]:
             return attempt  # The same switch, reported twice (blur + hidden).
 
-        TabSwitchEvent.objects.create(attempt=attempt, kind=kind)
+        TabSwitchEvent.objects.create(attempt=attempt, kind=kind, event_type=TabSwitchEvent.EventType.TAB_SWITCH)
         attempt.tab_switch_count += 1
         if attempt.tab_switch_count >= FLAG_AFTER_TAB_SWITCHES:
             attempt.flagged_for_review = True
@@ -227,24 +295,9 @@ def best_submissions(attempt):
 
 def attempt_marks(attempt):
     """
-    (marks, out of) from the test cases, using the test's "counted submission"
-    setting (best or last Submit per problem). The wrong-attempt penalty and the
-    AI score are added in task 5B. Only shown once results are released.
+    (marks, out of) for an attempt: the counted score per problem (best or last
+    Submit, wrong-attempt penalty, teacher overrides), see attempts/grading.py.
+    Only shown to the student once results are released.
     """
-    exam = attempt.exam
-    total = 0.0
-    out_of = 0
-    submissions = Submission.objects.filter(
-        user_id=attempt.student_id, exam_id=exam.pk, kind=Submission.Kind.SUBMIT,
-        status=Submission.Status.FINISHED, test_score__isnull=False,
-    ).order_by("created_at")
-    scores = {}
-    for submission in submissions:
-        if exam.counted_submission == Exam.CountedSubmission.LAST:
-            scores[submission.problem_id] = submission.test_score
-        else:
-            scores[submission.problem_id] = max(scores.get(submission.problem_id, 0.0), submission.test_score)
-    for entry in exam.exam_problems.select_related("problem"):
-        out_of += entry.problem.marks
-        total += scores.get(entry.problem_id, 0.0)
-    return round(total, 2), out_of
+    result = attempt_result(attempt)
+    return result.total, result.out_of

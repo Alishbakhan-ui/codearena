@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+  <div class="ca-page-head">
+    <div>
+      <h1 class="ca-page-title">Settings</h1>
+      <p class="ca-page-sub">
+        Platform-wide settings.
+        {% if settings_row.updated_by %}Last changed by {{ settings_row.updated_by.display_name }} on {{ settings_row.updated_at|ca_datetime }}.{% endif %}
+      </p>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-xl-7">
+      <form method="post" action="{% url 'manage_settings' %}" novalidate>
+        {% csrf_token %}
+        {% include "includes/form_errors.html" %}
+        {% for group_title, fields in form.grouped_fields %}
+          <section class="ca-section">
+            <div class="ca-section-head"><h2>{{ group_title }}</h2></div>
+            {% for field in fields %}
+              {% include "includes/field.html" %}
+            {% endfor %}
+          </section>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2" aria-hidden="true"></i>Save settings</button>
+      </form>
+    </div>
+
+    <div class="col-xl-5">
+      <section class="ca-section">
+        <div class="ca-section-head">
+          <h2>System</h2>
+          <span class="ca-section-sub">Read only. Change these in .env and restart.</span>
+        </div>
+        <dl class="ca-facts">
+          <div><dt>AI provider</dt><dd>{{ system.ai_provider|default:"not set" }}</dd></div>
+          <div><dt>AI model</dt><dd>{{ system.ai_model|default:"not set" }}</dd></div>
+          <div><dt>AI API key</dt><dd>{% if system.ai_key_configured %}<span class="ca-status-online">configured</span>{% else %}not configured{% endif %}</dd></div>
+          <div><dt>AI_ENABLED in .env</dt><dd>{{ system.ai_enabled_env|yesno:"yes,no" }}</dd></div>
+          <div><dt>Email server</dt><dd class="ca-num">{{ system.email_host }}:{{ system.email_port }}</dd></div>
+          <div>
+            <dt>Celery worker</dt>
+            <dd>
+              {% if system.worker == "online" %}<span class="ca-status-online"><span class="ca-dot" aria-hidden="true"></span>online</span>
+              {% else %}<span class="ca-status-offline"><span class="ca-dot" aria-hidden="true"></span>{{ system.worker }}</span>{% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt>Docker (from the worker)</dt>
+            <dd>{% if system.docker == "ok" %}<span class="ca-status-online">reachable</span>{% else %}{{ system.docker }}{% endif %}</dd>
+          </div>
+          <div>
+            <dt>Runner images</dt>
+            <dd>
+              {% for image, present in system.images %}
+                <span class="d-block small"><code>{{ image }}</code> {% if present %}<span class="ca-status-online">present</span>{% else %}<span class="ca-status-offline">missing</span>{% endif %}</span>
+              {% empty %}
+                unknown
+              {% endfor %}
+            </dd>
+          </div>
+          <div><dt>Version</dt><dd>{{ system.version|default:"not set" }}</dd></div>
+          <div><dt>Commit</dt><dd class="ca-num">{{ system.commit|default:"not set" }}</dd></div>
+        </dl>
+      </section>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% comment %}
+  CSRF failure (settings.CSRF_FAILURE_VIEW = core.views.csrf_failure), status 403.
+  Usually an old tab: the form's security token expired (e.g. after logging out
+  and in again). No technical details and no reason are shown.
+  back_url is the previous page only if it is on this site, otherwise home.
+{% endcomment %}
+
+{% block title %}Page expired{% endblock %}
+{% block page_title %}Page expired{% endblock %}
+
+{% block content %}
+  <div class="card mx-auto ca-error-card">
+    <div class="card-body text-center p-4">
+      <span class="ca-auth-icon is-warning"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+      <h1 class="h3">Page expired</h1>
+      <p class="text-muted">This page expired. Please reload and try again.</p>
+      <a class="btn btn-primary" href="{{ back_url }}"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>Reload the page</a>
+    </div>
+  </div>
+{% endblock %}

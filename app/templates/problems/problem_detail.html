@@ -6,6 +6,7 @@
 {% block head %}
   {# Reload every 3 seconds while the reference check runs in the background (the URL hash keeps the open tab). #}
   {% if reference_check_running %}<meta http-equiv="refresh" content="3">{% endif %}
+  {% include "includes/codemirror_head.html" %}
 {% endblock %}
 
 {% block content %}
@@ -63,7 +64,7 @@
   {# ---------- Tabs. The open tab is kept in the URL hash (static/js/codearena.js). ---------- #}
   {# A form shown again with errors opens its own tab. #}
   <ul class="nav ca-tabs" role="tablist" data-ca-tabs
-      data-ca-initial-tab="{% if try_form.errors %}try-code{% elif upload_form.errors %}test-cases{% elif starter_form.errors %}starter-code{% elif reference_form.errors %}reference-solution{% endif %}">
+      data-ca-initial-tab="{% if try_form.errors or try_form.rate_limit_message %}try-code{% elif upload_form.errors %}test-cases{% elif starter_form.errors %}starter-code{% elif reference_form.errors %}reference-solution{% endif %}">
     <li class="nav-item" role="presentation">
       <button class="nav-link active" id="tab-statement" type="button" role="tab" data-bs-toggle="tab"
               data-bs-target="#statement" aria-controls="statement" aria-selected="true">
@@ -118,7 +119,7 @@
               <div><dt>Test cases / AI judge</dt><dd class="ca-num">{{ problem.test_weight_percent }}% / {{ problem.ai_weight_percent }}%</dd></div>
               <div><dt>Public tests count</dt><dd>{{ problem.public_tests_count|yesno:"Yes,No" }}</dd></div>
               <div><dt>Stop at first failure</dt><dd>{{ problem.stop_on_first_fail|yesno:"Yes,No" }}</dd></div>
-              <div><dt>Last changed</dt><dd class="ca-num">{{ problem.updated_at|date:"Y-m-d H:i" }}</dd></div>
+              <div><dt>Last changed</dt><dd class="ca-num">{{ problem.updated_at|ca_datetime }}</dd></div>
             </dl>
             {% if problem.marking_notes %}
               <div class="mt-4">
@@ -266,7 +267,7 @@
                 <span class="small fw-semibold">Reference check</span>
                 {% include "problems/includes/reference_badge.html" with ref_running=reference_check_running %}
                 {% if problem.reference_checked_at %}
-                  <span class="small text-muted ca-num">on {{ problem.reference_checked_at|date:"Y-m-d H:i" }}</span>
+                  <span class="small text-muted ca-num">on {{ problem.reference_checked_at|ca_datetime }}</span>
                 {% endif %}
               </div>
               {% if problem.reference_check_report.message %}
@@ -282,7 +283,7 @@
                   <summary class="small fw-semibold">Result per test case</summary>
                   <div class="table-responsive mt-2">
                     <table class="table table-sm ca-table">
-                      <thead><tr><th>#</th><th>Visibility</th><th>Verdict</th><th class="text-end">Time</th></tr></thead>
+                      <thead><tr><th>#</th><th>Visibility</th><th>Verdict</th><th class="text-end">Time</th><th class="text-end">Memory</th></tr></thead>
                       <tbody>
                         {% for test in problem.reference_check_report.tests %}
                           <tr>
@@ -290,6 +291,7 @@
                             <td>{{ test.hidden|yesno:"Hidden,Public" }}</td>
                             <td>{% include "judge/includes/verdict_badge.html" with verdict=test.verdict verdict_status=None %}</td>
                             <td class="text-end ca-num">{{ test.time_ms }} ms</td>
+                            <td class="text-end ca-num">{{ test.memory_kb|memory }}</td>
                           </tr>
                         {% endfor %}
                       </tbody>
@@ -366,13 +368,18 @@
 
         <section class="ca-split-right" aria-label="Try code">
           {# The language choice is remembered in the browser (static/js/codearena.js). #}
+          {# data-ca-try-editor: static/js/editor.js turns the code box into the CodeMirror editor (plain textarea if it cannot load). #}
           <form method="post" action="{% url 'try_code' problem.pk %}" novalidate class="ca-bench"
+                data-ca-try-editor
                 data-ca-remember-language="{% if try_form.is_bound %}keep{% else %}restore{% endif %}">
             {% csrf_token %}
             <div class="ca-bench-bar">
               <label class="visually-hidden" for="{{ try_form.language.id_for_label }}">Language</label>
               {{ try_form.language }}
-              <div class="d-flex flex-wrap gap-2 ms-auto">
+              <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                {% if try_form.rate_limit_message %}
+                  <span class="ca-rate-note" role="alert"><i class="bi bi-hourglass-split" aria-hidden="true"></i>{{ try_form.rate_limit_message }}</span>
+                {% endif %}
                 <button type="submit" name="kind" value="run" class="btn btn-outline-secondary btn-sm"><i class="bi bi-play" aria-hidden="true"></i>Run (public tests)</button>
                 <button type="submit" name="kind" value="submit" class="btn btn-primary btn-sm"><i class="bi bi-send" aria-hidden="true"></i>Submit (all tests)</button>
               </div>
@@ -415,7 +422,7 @@
                         <li>
                           <div class="ca-min-0">
                             <a class="fw-semibold" href="{% url 'teacher_submission_detail' submission.pk %}">#{{ submission.pk }}</a>
-                            <span class="small text-muted">{{ submission.get_kind_display }} · {{ submission.get_language_display }} · <span class="ca-num">{{ submission.created_at|date:"H:i:s" }}</span></span>
+                            <span class="small text-muted">{{ submission.get_kind_display }} · {{ submission.get_language_display }} · <span class="ca-num">{{ submission.created_at|ca_time:"seconds" }}</span>{% if submission.is_done and submission.max_time_ms %} · <span class="ca-num">{{ submission.max_time_ms }} ms</span>{% endif %}{% if submission.is_done and submission.max_memory_kb %} · <span class="ca-num">{{ submission.max_memory_kb|memory }}</span>{% endif %}</span>
                             <div class="mt-1">{% result_strip submission size="sm" %}</div>
                           </div>
                           {% include "judge/includes/verdict_badge.html" with verdict=submission.verdict verdict_status=submission.status %}
@@ -440,3 +447,5 @@
     </div>
   </div>
 {% endblock %}
+
+{% block scripts %}{% include "includes/codemirror_scripts.html" %}{% endblock %}

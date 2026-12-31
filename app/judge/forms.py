@@ -1,6 +1,7 @@
 from django import forms
 
 from accounts.forms import BootstrapFormMixin
+from core.platform import enabled_language_choices
 from problems.constants import LANGUAGES, MAX_CODE_CHARS, MAX_TEST_DATA_CHARS
 from problems.test_case_json import normalize_newlines
 
@@ -32,6 +33,11 @@ class TryCodeForm(BootstrapFormMixin, forms.Form):
         # every id on the page unique; the field names (and so the POST data) stay the same.
         kwargs.setdefault("auto_id", "id_try_%s")
         super().__init__(*args, **kwargs)
+        # Only the languages the admin has enabled (/manage/settings/).
+        self.fields["language"].choices = enabled_language_choices()
+        self.fields["language"].error_messages["invalid_choice"] = (
+            "This language is turned off on this platform. Choose another language."
+        )
 
     def clean_code(self):
         code = normalize_newlines(self.cleaned_data["code"])

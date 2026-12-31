@@ -50,6 +50,13 @@
     </div>
   </div>
 
+  {% if internal_errors_day %}
+    <p class="ca-attention-line">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <a href="{% url 'manage_submissions' %}">{{ internal_errors_day }} internal error{{ internal_errors_day|pluralize }} in the last 24 h</a>
+    </p>
+  {% endif %}
+
   {# ---------- Recent emails ---------- #}
   <section class="ca-section">
     <div class="ca-section-head">
@@ -78,7 +85,7 @@
                     <span class="ca-badge ca-badge-danger"><i class="bi bi-x" aria-hidden="true"></i>Failed</span>
                   {% endif %}
                 </td>
-                <td class="text-muted ca-nowrap ca-num small">{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td class="text-muted ca-nowrap ca-num small">{{ log.created_at|ca_datetime:"seconds" }}</td>
               </tr>
             {% endfor %}
           </tbody>

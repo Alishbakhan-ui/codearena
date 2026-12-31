@@ -1,0 +1,22 @@
+{% comment %}
+  One problem cell of the results grid: the counted score (or the override),
+  a small verdict badge, and an "edited" tag when a teacher overrode it.
+  Needs `cell` (an attempts.grading.ProblemResult).
+{% endcomment %}{% with link=cell.link_submission %}
+<span class="ca-score">
+  {% if link %}
+    <a class="ca-score-num ca-num" href="{% url 'teacher_submission_detail' link.pk %}"
+       title="Open submission #{{ link.pk }}">{{ cell.final|floatformat:"-2" }}</a>
+  {% elif cell.is_overridden %}
+    <span class="ca-score-num ca-num">{{ cell.final|floatformat:"-2" }}</span>
+  {% else %}
+    <span class="text-muted" title="Not submitted">–</span>
+  {% endif %}
+  {% if link %}
+    <span class="ca-score-badge">{% include "judge/includes/verdict_badge.html" with verdict=link.verdict verdict_status=link.status %}</span>
+  {% endif %}
+  {% if cell.is_overridden %}
+    <span class="ca-badge ca-badge-warn ca-badge-sm" title="Score set by a teacher. Computed score: {{ cell.computed|floatformat:'-2' }}">edited</span>
+  {% endif %}
+</span>
+{% endwith %}

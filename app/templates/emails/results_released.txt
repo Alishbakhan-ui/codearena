@@ -1,0 +1,14 @@
+{% autoescape off %}Hello {{ student.display_name }},
+
+The results of the test "{{ exam.title }}" are released.
+
+{% for problem in result.problems %}{{ forloop.counter }}. {{ problem.problem.title }}: {{ problem.final|floatformat:"-2" }} / {{ problem.marks }}
+{% endfor %}
+Total: {{ result.total|floatformat:"-2" }} / {{ result.out_of }}
+
+See your results and your teacher's feedback here:
+
+{{ link }}
+
+– The CodeArena team
+{% endautoescape %}

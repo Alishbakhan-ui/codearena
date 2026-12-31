@@ -14,6 +14,7 @@
       </div>
     </div>
     <div class="ca-page-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'exam_results' exam.pk %}"><i class="bi bi-table" aria-hidden="true"></i>Results</a>
       <a class="btn btn-outline-secondary" href="{% url 'exam_edit' exam.pk %}"><i class="bi bi-pencil" aria-hidden="true"></i>Edit test</a>
       <form method="post" action="{% url 'exam_publish' exam.pk %}" class="m-0"
             {% if exam.is_published %}onsubmit="return confirm('Unpublish this test? Students can no longer join it, and students in the middle of it can no longer run, submit or save code.');"{% endif %}>
@@ -61,11 +62,12 @@
       <section class="ca-section">
         <div class="ca-section-head"><h2>Settings</h2></div>
         <dl class="ca-facts">
-          <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|date:"Y-m-d H:i" }}</dd></div>
-          <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|date:"Y-m-d H:i" }}</dd></div>
+          <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|ca_datetime }}</dd></div>
+          <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|ca_datetime }}</dd></div>
           <div><dt>Duration</dt><dd>{{ exam.duration_minutes }} minutes</dd></div>
           <div><dt>Languages</dt><dd>{{ exam.get_allowed_languages_display|join:", " }}</dd></div>
           <div><dt>Submission limit per problem</dt><dd class="ca-num">{{ exam.max_submissions_per_problem }}</dd></div>
+          <div><dt>During the test, students see</dt><dd>{{ exam.get_during_test_feedback_display }}</dd></div>
           <div><dt>Scoring</dt><dd>{{ exam.get_scoring_mode_display }}</dd></div>
           <div><dt>Counted</dt><dd>{{ exam.get_counted_submission_display }}</dd></div>
           <div><dt>Penalty per wrong attempt</dt><dd class="ca-num">{{ exam.wrong_attempt_penalty }}%</dd></div>

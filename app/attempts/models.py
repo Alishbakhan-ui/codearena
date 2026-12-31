@@ -21,6 +21,10 @@ FLAG_AFTER_TAB_SWITCHES = 3
 class ExamAttempt(models.Model):
     """One student's attempt at one test (one per student per test)."""
 
+    class FlagDecision(models.TextChoices):
+        KEPT = "kept", "Flag kept"
+        CLEARED = "cleared", "Flag cleared"
+
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -34,6 +38,27 @@ class ExamAttempt(models.Model):
     tab_switch_count = models.PositiveIntegerField(default=0)
     flagged_for_review = models.BooleanField(default=False)
     submitted_at = models.DateTimeField(null=True, blank=True)  # Set when the student finishes early.
+
+    # --- Teacher side (task 5B) ---
+    # Overall comment on the attempt. Students see it only after results are released.
+    teacher_comment = models.TextField(blank=True)
+    # The teacher's review of a flag. Nothing happens to the student automatically.
+    flag_decision = models.CharField(max_length=10, choices=FlagDecision.choices, blank=True)
+    flag_note = models.CharField(max_length=500, blank=True)
+    flag_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    flag_reviewed_at = models.DateTimeField(null=True, blank=True)
+    # When the results email was queued. Set once, so releasing again never emails twice.
+    results_emailed_at = models.DateTimeField(null=True, blank=True)
+
+    # --- Exam side (task 5C-2) ---
+    # When the student ticked "I understand" on the integrity notice. Start test
+    # is refused without it (attempts/services.py start_attempt).
+    accepted_rules_at = models.DateTimeField(null=True, blank=True)
+    # When the server auto-submit for this attempt ran (attempts/autosubmit.py).
+    # Set once, so a task delivered twice never submits twice.
+    auto_submitted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-joined_at"]
@@ -82,21 +107,39 @@ class ExamAttempt(models.Model):
 
 
 class TabSwitchEvent(models.Model):
-    """The student left the test window once (page hidden or window lost focus)."""
+    """
+    One exam integrity event (the model keeps its old name, so nothing that
+    uses it breaks):
+
+    event_type  tab_switch       the student left the test window (counted in
+                                 ExamAttempt.tab_switch_count, 3+ flag the attempt)
+                paste_attempt    a paste or drop into the editor was blocked
+                fullscreen_exit  the student left fullscreen
+    kind        how a tab switch was noticed (page hidden / window lost focus);
+                empty for the other event types.
+
+    Nothing happens to the student automatically; the teacher sees the list.
+    """
 
     class Kind(models.TextChoices):
         HIDDEN = "hidden", "Page hidden"
         BLUR = "blur", "Window lost focus"
 
+    class EventType(models.TextChoices):
+        TAB_SWITCH = "tab_switch", "Tab switch"
+        PASTE_ATTEMPT = "paste_attempt", "Paste attempt"
+        FULLSCREEN_EXIT = "fullscreen_exit", "Left fullscreen"
+
     attempt = models.ForeignKey(ExamAttempt, on_delete=models.CASCADE, related_name="tab_switches")
-    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.HIDDEN)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.HIDDEN, blank=True)
+    event_type = models.CharField(max_length=20, choices=EventType.choices, default=EventType.TAB_SWITCH)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["created_at"]
 
     def __str__(self):
-        return f"Tab switch of {self.attempt} at {self.created_at:%H:%M:%S}"
+        return f"{self.get_event_type_display()} of {self.attempt} at {self.created_at:%H:%M:%S}"
 
 
 class CodeDraft(models.Model):
@@ -129,3 +172,65 @@ class CodeDraft(models.Model):
 
     def __str__(self):
         return f"Draft of {self.student} – {self.problem} ({self.get_language_display()})"
+
+
+class ScoreOverride(models.Model):
+    """
+    A teacher's manual score for one problem of one attempt (see attempts/grading.py).
+
+    Rows are never deleted: the newest one without removed_at counts, and
+    "Remove override" sets removed_at, so the history and the original score
+    always stay visible.
+    """
+
+    attempt = models.ForeignKey(ExamAttempt, on_delete=models.CASCADE, related_name="score_overrides")
+    problem = models.ForeignKey("problems.Problem", on_delete=models.CASCADE, related_name="score_overrides")
+    original_score = models.FloatField()  # The computed score when the override was made.
+    new_score = models.FloatField()
+    reason = models.TextField()
+    teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="score_overrides_made",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    removed_at = models.DateTimeField(null=True, blank=True)
+    removed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Override {self.original_score} -> {self.new_score} ({self.attempt}, {self.problem})"
+
+    @property
+    def is_active(self):
+        return self.removed_at is None
+
+
+class ExamNotice(models.Model):
+    """
+    "This student got this email about this test" (task 5C-2), so the
+    "test assigned" and "reminder" emails go out at most once per student and
+    test, even when a teacher publishes twice or a Celery task runs twice.
+    The unique constraint is the guarantee; attempts/notices.py relies on it.
+    """
+
+    class Kind(models.TextChoices):
+        ASSIGNED = "assigned", "Test assigned"
+        REMINDER = "reminder", "Reminder"
+
+    exam = models.ForeignKey("problems.Exam", on_delete=models.CASCADE, related_name="notices")
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="exam_notices")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["exam", "student", "kind"], name="one_exam_notice_per_kind"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} email to {self.student} for {self.exam}"

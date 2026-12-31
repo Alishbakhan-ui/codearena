@@ -4,6 +4,9 @@ import redis
 from django.conf import settings
 from django.db import connection
 from django.http import JsonResponse
+from django.shortcuts import render
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET
 
 from config.celery import app as celery_app
@@ -70,3 +73,26 @@ def health(request):
     healthy = all(value == OK for value in checks.values())
     body = {"status": OK if healthy else ERROR, **checks}
     return JsonResponse(body, status=200 if healthy else 503)
+
+
+def _safe_back_url(request):
+    """The previous page (Referer) if it is on this site, otherwise the home page."""
+    referer = request.META.get("HTTP_REFERER", "")
+    try:
+        allowed = {request.get_host()}
+    except Exception:  # DisallowedHost: never use the Referer then.
+        allowed = set()
+    if referer and allowed and url_has_allowed_host_and_scheme(
+        referer, allowed_hosts=allowed, require_https=request.is_secure()
+    ):
+        return referer
+    return reverse("home")
+
+
+def csrf_failure(request, reason=""):
+    """
+    settings.CSRF_FAILURE_VIEW: a friendly "This page expired" page (403)
+    instead of Django's technical one. `reason` is only logged, never shown.
+    """
+    logger.info("CSRF failure on %s: %s", request.path, reason)
+    return render(request, "csrf_failure.html", {"back_url": _safe_back_url(request)}, status=403)

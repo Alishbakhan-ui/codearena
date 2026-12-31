@@ -182,6 +182,24 @@ class TestCase(models.Model):
         return f"{self.problem} – test {self.order} ({kind})"
 
 
+# Test opening/closing times must fall in these years (4-digit years only; the
+# browser's date picker can otherwise accept years like 232222).
+EXAM_MIN_YEAR = 2020
+EXAM_MAX_YEAR = 2100
+
+
+def _year_of(moment):
+    """The year in Pakistan time (aware datetimes), else the year as stored."""
+    if timezone.is_aware(moment):
+        return timezone.localtime(moment).year
+    return moment.year
+
+
+def _minutes_text(minutes):
+    minutes = int(minutes)
+    return f"{minutes} minute{'s' if minutes != 1 else ''}"
+
+
 def generate_access_code():
     """A new random 8-character code (letters and digits) that no Exam uses yet."""
     alphabet = string.ascii_uppercase + string.digits
@@ -202,6 +220,12 @@ class Exam(models.Model):
         BEST = "best", "Best submission"
         LAST = "last", "Last submission"
 
+    class DuringTestFeedback(models.TextChoices):
+        """What a student sees of a Submit while the test runs (enforced in attempts/results.py)."""
+        FULL = "full", "Full results"
+        VERDICT = "verdict", "Verdict only"
+        SUBMITTED = "submitted", 'Only "Submitted"'
+
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     problems = models.ManyToManyField(Problem, through="ExamProblem", related_name="exams")
@@ -219,6 +243,16 @@ class Exam(models.Model):
         max_length=10, choices=CountedSubmission.choices, default=CountedSubmission.BEST
     )
     wrong_attempt_penalty = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(100)])
+    # Until results are released (and the student's attempt is over), a student
+    # sees this much of each Submit: everything, only the verdict and "passed X
+    # of Y", or only "Submitted". Teachers always see everything. Run results
+    # (examples and custom input only) are not affected.
+    during_test_feedback = models.CharField(
+        "During the test, students see",
+        max_length=10,
+        choices=DuringTestFeedback.choices,
+        default=DuringTestFeedback.FULL,
+    )
     # Set automatically in save(); see generate_access_code().
     access_code = models.CharField(max_length=8, unique=True, editable=False)
     # Optional. Stored hashed (never as plain text); empty means no password.
@@ -232,6 +266,11 @@ class Exam(models.Model):
     # Students can join (with the access code) only a published test.
     is_published = models.BooleanField(default=False)
     results_released = models.BooleanField(default=False)
+    # Only while results are released: students see a standings table (rank, name, total).
+    show_standings = models.BooleanField(default=False)
+    # Stored now and respected later: the AI judge (a later task) shows its
+    # feedback to students only when this is on. Nothing is shown yet.
+    show_ai_feedback = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -256,11 +295,22 @@ class Exam(models.Model):
 
     def clean(self):
         errors = {}
-        if self.opens_at and self.closes_at:
+        for name, label in (("opens_at", "opening"), ("closes_at", "closing")):
+            moment = getattr(self, name)
+            if moment and not EXAM_MIN_YEAR <= _year_of(moment) <= EXAM_MAX_YEAR:
+                errors[name] = (
+                    f"The {label} year must be between {EXAM_MIN_YEAR} and {EXAM_MAX_YEAR} (a 4-digit year)."
+                )
+        if self.opens_at and self.closes_at and not errors:
+            window_seconds = (self.closes_at - self.opens_at).total_seconds()
             if self.closes_at <= self.opens_at:
                 errors["closes_at"] = "The closing time must be after the opening time."
-            elif self.duration_minutes and self.duration_minutes * 60 > (self.closes_at - self.opens_at).total_seconds():
-                errors["duration_minutes"] = "The duration is longer than the time between opening and closing."
+            elif self.duration_minutes and self.duration_minutes * 60 > window_seconds:
+                errors["duration_minutes"] = (
+                    f"The duration ({_minutes_text(self.duration_minutes)}) is longer than the time between "
+                    f"opening and closing ({_minutes_text(window_seconds // 60)}). "
+                    "Make the duration shorter or the test window longer."
+                )
 
         languages = self.allowed_languages
         if not isinstance(languages, list) or not languages:

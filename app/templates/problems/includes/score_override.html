@@ -1,0 +1,75 @@
+{% comment %}
+  The score of one problem of one attempt, with "Override score" and
+  "Remove override". Used on the attempt page and the submission page.
+  Needs: exam, attempt, pr (attempts.grading.ProblemResult), override_form,
+  history (ScoreOverride rows, newest first), next_url (where to come back).
+{% endcomment %}<dl class="ca-facts mb-3">
+  <div>
+    <dt>Counts</dt>
+    <dd><span class="ca-num">{{ pr.final|floatformat:"-2" }}</span> <span class="text-muted">/ {{ pr.marks }}</span>
+      {% if pr.is_overridden %}<span class="ca-badge ca-badge-warn ca-badge-sm ms-1">edited</span>{% endif %}</dd>
+  </div>
+  <div>
+    <dt>Computed from the judge</dt>
+    <dd><span class="ca-num">{{ pr.computed|floatformat:"-2" }}</span>
+      {% if pr.counted and pr.counted.penalty %}<span class="small text-muted fw-normal"> after −{{ pr.counted.penalty|floatformat:"-2" }} wrong-attempt penalty</span>{% endif %}
+      {% if not pr.counted %}<span class="small text-muted fw-normal"> (nothing judged)</span>{% endif %}</dd>
+  </div>
+  {% if pr.counted %}
+    <div>
+      <dt>Counted submission</dt>
+      <dd><a class="ca-num" href="{% url 'teacher_submission_detail' pr.counted.submission.pk %}">#{{ pr.counted.submission.pk }}</a>
+        <span class="small text-muted fw-normal">({{ exam.get_counted_submission_display|lower }})</span></dd>
+    </div>
+  {% endif %}
+</dl>
+
+{% if pr.is_overridden %}
+  <div class="ca-feedback mb-3">
+    <div class="small text-muted mb-1">
+      Set by {% if pr.override.teacher %}{{ pr.override.teacher.display_name }}{% else %}(deleted user){% endif %}
+      · <span class="ca-num">{{ pr.override.created_at|ca_datetime }}</span>
+    </div>
+    {{ pr.override.reason|linebreaksbr }}
+  </div>
+  <form method="post" action="{% url 'exam_score_override_remove' exam.pk attempt.pk pr.problem.pk %}" class="mb-3"
+        onsubmit="return confirm('Remove the override? The computed score counts again. The override stays in the history.');">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Remove override</button>
+  </form>
+{% endif %}
+
+<details class="ca-details">
+  <summary>{% if pr.is_overridden %}Change the override{% else %}Override score{% endif %}</summary>
+  <form method="post" action="{% url 'exam_score_override' exam.pk attempt.pk pr.problem.pk %}" class="mt-3 ca-narrow-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next_url }}">
+    {% for field in override_form %}{% include "includes/field.html" %}{% endfor %}
+    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check2" aria-hidden="true"></i>Save score</button>
+  </form>
+</details>
+
+{% if history %}
+  <details class="ca-details mt-3">
+    <summary>Override history ({{ history|length }})</summary>
+    <ul class="ca-list mt-2">
+      {% for item in history %}
+        <li>
+          <div class="ca-min-0">
+            <span class="ca-num fw-semibold">{{ item.original_score|floatformat:"-2" }} → {{ item.new_score|floatformat:"-2" }}</span>
+            <span class="small text-muted">· {% if item.teacher %}{{ item.teacher.display_name }}{% else %}(deleted user){% endif %} · <span class="ca-num">{{ item.created_at|ca_datetime }}</span></span>
+            <div class="small">{{ item.reason }}</div>
+          </div>
+          {% if item.removed_at %}
+            <span class="ca-badge ca-badge-muted ca-badge-sm" title="Removed {{ item.removed_at|ca_datetime }}{% if item.removed_by %} by {{ item.removed_by.display_name }}{% endif %}">Removed</span>
+          {% elif item.pk == pr.override.pk %}
+            <span class="ca-badge ca-badge-warn ca-badge-sm">Counts</span>
+          {% else %}
+            <span class="ca-badge ca-badge-muted ca-badge-sm">Replaced</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </details>
+{% endif %}

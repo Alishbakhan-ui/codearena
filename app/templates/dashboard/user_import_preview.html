@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}Import students: preview{% endblock %}
+
+{% block content %}
+  <a class="ca-back" href="{% url 'user_import' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Import students</a>
+  <div class="ca-page-head">
+    <div class="ca-min-0">
+      <h1 class="ca-page-title">Preview: {{ file_name }}</h1>
+      <p class="ca-page-sub">Nothing has been saved yet. Check the rows, then confirm.</p>
+    </div>
+  </div>
+
+  <div class="ca-stats">
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ counts.create }}</div>
+      <div class="ca-stat-label">Will be created</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ counts.exists }}</div>
+      <div class="ca-stat-label">Already exist (skipped)</div>
+    </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ counts.error }}</div>
+      <div class="ca-stat-label">Errors (not imported)</div>
+    </div>
+  </div>
+
+  <section class="ca-section">
+    <div class="ca-section-head">
+      <h2>Confirm</h2>
+      <span class="ca-section-sub">Creates only the rows marked "Will be created"</span>
+    </div>
+    {% if counts.create %}
+      <form method="post" action="{% url 'user_import_confirm' %}" class="d-flex flex-wrap align-items-end gap-3" novalidate>
+        {% csrf_token %}
+        {{ confirm_form.token }}
+        <div style="min-width: 18rem;">
+          <label class="form-label small" for="{{ confirm_form.exam.id_for_label }}">{{ confirm_form.exam.label }}</label>
+          {{ confirm_form.exam }}
+          <div class="form-text">{{ confirm_form.exam.help_text }}</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" class="btn btn-primary"><i class="bi bi-person-plus" aria-hidden="true"></i>Confirm import ({{ counts.create }})</button>
+          <a class="btn btn-link" href="{% url 'user_import' %}">Cancel</a>
+        </div>
+      </form>
+    {% else %}
+      {% include "includes/empty_state.html" with icon="person-x" text="No new students to create in this file." action_url=request.path action_label="Upload another file" %}
+    {% endif %}
+  </section>
+
+  <section class="ca-section">
+    <div class="ca-section-head"><h2>Rows</h2><span class="ca-section-sub">{{ rows|length }} in the file</span></div>
+    <div class="table-responsive ca-table-wrap">
+      <table class="table ca-table align-middle">
+        <thead>
+          <tr><th class="text-end">Line</th><th>Name</th><th>Email</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="text-end text-muted ca-num small">{{ row.line }}</td>
+              <td>{{ row.name|default:"–" }}</td>
+              <td class="ca-nowrap">{{ row.email|default:"–" }}</td>
+              <td>
+                {% if row.status == "create" %}
+                  <span class="ca-badge ca-badge-success"><i class="bi bi-plus" aria-hidden="true"></i>Will be created</span>
+                {% elif row.status == "exists" %}
+                  <span class="ca-badge ca-badge-muted">Already exists (skipped)</span>
+                {% else %}
+                  <span class="ca-badge ca-badge-danger"><i class="bi bi-x" aria-hidden="true"></i>Error</span>
+                  <span class="small text-muted d-block">{{ row.reason }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

@@ -23,21 +23,35 @@ from django.views.decorators.http import require_GET, require_POST
 from accounts.models import User
 from accounts.permissions import role_required
 from judge.models import Submission
-from judge.services import SubmissionRefused
+from judge.services import RunRateLimited, SubmissionRefused
+from judge.student_words import verdict_words_for_problem
+from core.platform import is_language_enabled
+from core.timefmt import format_datetime
 from problems.constants import LANGUAGES
 from problems.models import ExamProblem
 
+from .autosubmit import FinalSubmitRefused, final_submit
 from .forms import DraftForm, JoinForm, StudentCodeForm
-from .models import ExamAttempt
-from .results import is_internal_error, student_result_rows, submission_status_data
+from .grading import attempt_result, exam_results, standings
+from .models import ExamAttempt, TabSwitchEvent
+from .results import (
+    FEEDBACK_FULL,
+    FEEDBACK_SUBMITTED,
+    attempt_feedback_level,
+    feedback_level,
+    is_internal_error,
+    student_result_rows,
+    submission_status_data,
+)
 from .services import (
     AttemptClosed,
+    InvalidEventType,
     JoinRefused,
     attempt_marks,
     best_submissions,
     finish_attempt,
     join_exam,
-    record_tab_switch,
+    record_integrity_event,
     save_draft,
     start_attempt,
     submissions_used,
@@ -81,7 +95,10 @@ def _timer_context(attempt):
 
 @student_only
 def join(request):
-    form = JoinForm(request.POST or None)
+    # ?code=... only fills in the box (the dashboard's "Join" link for an assigned
+    # test without a password). Joining still goes through join_exam() and all its checks.
+    initial = {"access_code": request.GET.get("code", "")[:20]}
+    form = JoinForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             attempt, created = join_exam(
@@ -95,11 +112,11 @@ def join(request):
             if not created:
                 messages.info(request, f'You already joined "{exam.title}".')
             elif state == "upcoming":
-                opens = timezone.localtime(exam.opens_at).strftime("%d %b %Y, %H:%M")
+                opens = format_datetime(exam.opens_at)
                 messages.success(
                     request,
                     f'You joined "{exam.title}". It has not started yet: it opens on {opens}. '
-                    "It is listed under Upcoming tests on your dashboard.",
+                    "It is listed under Your tests on your dashboard.",
                 )
             else:
                 messages.success(request, f'You joined "{exam.title}". Press Start test when you are ready.')
@@ -133,7 +150,11 @@ def test_page(request, exam_pk):
     context = {"attempt": attempt, "exam": exam, **_timer_context(attempt)}
 
     if attempt.started_at is not None:
-        best = best_submissions(attempt)
+        # "full", "verdict" or "submitted" (attempts/results.py): with "submitted"
+        # the page must not tell Solved from Tried, so no verdict reaches it.
+        level = attempt_feedback_level(attempt)
+        context["feedback_level"] = level
+        best = best_submissions(attempt) if level != FEEDBACK_SUBMITTED else {}
         in_progress = set(
             Submission.objects.filter(
                 user=request.user, exam=exam, status__in=[Submission.Status.QUEUED, Submission.Status.RUNNING]
@@ -141,27 +162,72 @@ def test_page(request, exam_pk):
         )
         rows = []
         for entry in exam.exam_problems.select_related("problem"):
-            rows.append({
+            row = {
                 "entry": entry,
                 "problem": entry.problem,
                 "best": best.get(entry.problem_id),
                 "judging": entry.problem_id in in_progress,
                 "used": submissions_used(attempt, entry.problem),
-            })
+            }
+            row["status"] = _problem_status(row, level)
+            rows.append(row)
         context["rows"] = rows
+        context["solved_count"] = sum(1 for row in rows if row["status"] == "solved")
         if context["state"] == "finished" and exam.results_released:
-            context["marks"], context["out_of"] = attempt_marks(attempt)
+            context.update(_released_results(attempt, rows))
     else:
         context["problem_count"] = exam.exam_problems.count()
     return render(request, "student/test.html", context)
+
+
+def _problem_status(row, level):
+    """One word for a problem row: solved / tried / submitted / judging / not_started."""
+    if row["judging"]:
+        return "judging"
+    if level == FEEDBACK_SUBMITTED:
+        return "submitted" if row["used"] else "not_started"
+    best = row["best"]
+    if best is None:
+        return "not_started"
+    return "solved" if best.verdict == "AC" else "tried"
+
+
+def _released_results(attempt, rows):
+    """
+    What a student sees once results are released: the score per problem, the
+    total, the teacher's feedback and (if the teacher switched it on) the
+    standings. Only scores and the teacher's own words: no test case data.
+    """
+    exam = attempt.exam
+    result = attempt_result(attempt)
+    for row in rows:
+        row["result"] = result.for_problem(row["problem"].pk)
+    feedback = (
+        Submission.objects.filter(user_id=attempt.student_id, exam=exam)
+        .exclude(teacher_feedback="")
+        .select_related("problem")
+        .order_by("created_at")
+    )
+    context = {
+        "result": result,
+        "marks": result.total,
+        "out_of": result.out_of,
+        "feedback_submissions": feedback,
+        "released": True,
+    }
+    if exam.show_standings:
+        context["standings"] = standings(exam_results(exam))
+    return context
 
 
 @student_only
 @require_POST
 def start(request, exam_pk):
     attempt = _get_attempt(request, exam_pk)
+    # The integrity notice checkbox (student/test.html). Without it the server refuses to start.
+    accepted = request.POST.get("accept_rules") in ("1", "on", "yes", "true")
     try:
-        start_attempt(attempt)
+        start_attempt(attempt, accepted_rules=accepted)
     except JoinRefused as error:
         messages.error(request, str(error))
     return redirect("student_test", exam_pk=exam_pk)
@@ -176,13 +242,32 @@ def finish(request, exam_pk):
     return redirect("student_test", exam_pk=exam_pk)
 
 
+# The "kind" sent by student.js -> (event type, how a tab switch was noticed).
+# "hidden" / "blur" are the tab switch kinds the page has always sent.
+INTEGRITY_KINDS = {
+    TabSwitchEvent.Kind.HIDDEN: (TabSwitchEvent.EventType.TAB_SWITCH, TabSwitchEvent.Kind.HIDDEN),
+    TabSwitchEvent.Kind.BLUR: (TabSwitchEvent.EventType.TAB_SWITCH, TabSwitchEvent.Kind.BLUR),
+    TabSwitchEvent.EventType.TAB_SWITCH: (TabSwitchEvent.EventType.TAB_SWITCH, TabSwitchEvent.Kind.HIDDEN),
+    TabSwitchEvent.EventType.PASTE_ATTEMPT: (TabSwitchEvent.EventType.PASTE_ATTEMPT, ""),
+    TabSwitchEvent.EventType.FULLSCREEN_EXIT: (TabSwitchEvent.EventType.FULLSCREEN_EXIT, ""),
+}
+
+
 @student_only
 @require_POST
 def tab_switch(request, exam_pk):
+    """Integrity events (JSON): tab switches, blocked paste attempts, fullscreen exits."""
     attempt = _get_attempt(request, exam_pk)
+    kind = request.POST.get("kind", "")
+    if kind not in INTEGRITY_KINDS:
+        return _json_error("Unknown event kind.", 400)
     if not attempt.is_running():
         return _json_error("This test is not running.", 409)
-    attempt = record_tab_switch(attempt, request.POST.get("kind", ""))
+    event_type, detail = INTEGRITY_KINDS[kind]
+    try:
+        attempt = record_integrity_event(attempt, event_type, detail)
+    except InvalidEventType:
+        return _json_error("Unknown event kind.", 400)
     return JsonResponse({"count": attempt.tab_switch_count, "flagged": attempt.flagged_for_review})
 
 
@@ -194,7 +279,10 @@ def _editor_data(attempt, problem):
     starters = {starter.language: starter.code for starter in problem.starter_codes.all()}
     drafts = {draft.language: draft for draft in attempt.code_drafts.filter(problem=problem)}
     languages = []
-    for code in attempt.exam.allowed_languages:
+    # Languages the admin turned off are not offered (the server refuses them too).
+    # If all of the test's languages are off, they stay listed so the page still works.
+    offered = [code for code in attempt.exam.allowed_languages if is_language_enabled(code)]
+    for code in offered or attempt.exam.allowed_languages:
         if code not in names:
             continue
         draft = drafts.get(code)
@@ -238,6 +326,8 @@ def solve(request, exam_pk, problem_pk):
         "used": submissions_used(attempt, problem),
         "latest_submission": latest,
         "entries": exam.exam_problems.select_related("problem"),
+        # Verdicts in words for the results panel (static/js/student.js), same table as the pages.
+        "verdict_words": verdict_words_for_problem(problem),
         **_timer_context(attempt),
     }
     return render(request, "student/solve.html", context)
@@ -259,6 +349,11 @@ def submit(request, exam_pk, problem_pk):
         )
     except AttemptClosed as error:
         return _json_error(str(error), 403, time_up=True)
+    except RunRateLimited as error:
+        # Too many Runs: nothing was created. student.js shows the message next to the buttons.
+        response = _json_error(str(error), 429, rate_limited=True, retry_after=error.retry_after)
+        response["Retry-After"] = str(error.retry_after)
+        return response
     except SubmissionRefused as error:
         return _json_error(str(error), 409)
     return JsonResponse({
@@ -267,6 +362,31 @@ def submit(request, exam_pk, problem_pk):
         "used": submissions_used(attempt, problem),
         "max": attempt.exam.max_submissions_per_problem,
     }, status=201)
+
+
+@student_only
+@require_POST
+def final_submit_view(request, exam_pk, problem_pk):
+    """
+    The solve page's ONE final submit when the countdown reaches 0:00 (JSON).
+    Any code in the request is IGNORED: the server submits the latest draft
+    saved before the end (attempts/autosubmit.py). Accepted only right after
+    the end. The server auto-submit a few seconds later is the real guarantee.
+    """
+    attempt = _get_attempt(request, exam_pk)
+    problem = _get_entry(attempt, problem_pk).problem
+    try:
+        submission, message = final_submit(attempt, problem)
+    except FinalSubmitRefused as error:
+        return _json_error(str(error), 409)
+    data = {"submitted": submission is not None, "message": message}
+    if submission is not None:
+        data.update({
+            "id": submission.pk,
+            "status_url": reverse("student_submission_status", args=[submission.pk]),
+            "used": submissions_used(attempt, problem),
+        })
+    return JsonResponse(data, status=201 if submission is not None else 200)
 
 
 @student_only
@@ -306,9 +426,17 @@ def submission_status(request, pk):
 @student_only
 def submission_page(request, pk):
     submission = _own_submission(request, pk)
+    # Below "full" (the test's "During the test" setting), the per-test rows are
+    # not even built for the page: the template cannot show what it does not get.
+    level = feedback_level(submission)
     context = {
         "submission": submission,
-        "rows": student_result_rows(submission),
+        "feedback_level": level,
+        "rows": student_result_rows(submission) if level == FEEDBACK_FULL else [],
         "internal_error": is_internal_error(submission),
     }
+    # The teacher's feedback, only once results are released and the attempt is over.
+    if submission.exam_id and submission.exam.results_released and submission.teacher_feedback:
+        attempt = ExamAttempt.objects.filter(student=request.user, exam_id=submission.exam_id).first()
+        context["show_feedback"] = attempt is not None and attempt.state() == "finished"
     return render(request, "student/submission.html", context)

@@ -20,6 +20,7 @@ class CaseResult:
     is_custom_input: bool
     verdict: str  # "" for a custom input run that ended normally (nothing to compare with).
     time_ms: int
+    memory_kb: int  # Peak memory in KB; 0 = not measured.
     exit_code: int | None
     output: str  # Already cut to STORED_TEXT_LIMIT.
     stderr: str  # Already cut to STORED_TEXT_LIMIT.
@@ -42,15 +43,63 @@ def storable_text(raw_bytes, limit=STORED_TEXT_LIMIT):
     return text
 
 
-def runtime_verdict(outcome, time_limit_ms):
+def runtime_verdict(outcome, time_limit_ms, memory_limit_mb=None):
     """
     The verdict decided by HOW the program ended, or None if it ended
     normally (then its output is compared). See explain_verdict.
     """
-    return explain_verdict(outcome, time_limit_ms)[0]
+    return explain_verdict(outcome, time_limit_ms, memory_limit_mb)[0]
 
 
-def explain_verdict(outcome, time_limit_ms):
+# A program stopped for time while using at least this share of its memory
+# limit is given MLE, not TLE (see is_memory_limit_exceeded).
+MLE_NEAR_LIMIT_PERCENT = 90
+
+
+def is_memory_limit_exceeded(oom_killed, stopped_for_time, peak_memory_kb, memory_limit_mb):
+    """
+    The MLE rule. MLE if
+    - the container was OOMKilled, or
+    - the program was stopped for time (CPU limit, SIGXCPU, the in-sandbox
+      wall-clock backstop or the worker's deadline) AND its peak memory was
+      at least MLE_NEAR_LIMIT_PERCENT (90 %) of the problem's memory limit.
+
+    WHY the second case: on a machine with little free RAM, a program that
+    keeps allocating does not always reach the memory limit first. Swap is
+    off (memory limit = swap limit), so near the limit the kernel keeps
+    evicting the program's own pages (its code, the interpreter, libraries)
+    and reading them back from disk. The program crawls (thrashing) and runs
+    into the CPU limit or the wall-clock backstop before the OOM killer
+    acts, so it used to get TLE. That sent students looking for a slow
+    algorithm when the real problem was memory. A program that was stopped
+    for time while using (almost) all of its memory is out of memory.
+
+    peak_memory_kb 0 means "not measured" (no timer report, or an older
+    runner image): then the old verdict (TLE) stays. Pure function: no I/O.
+    """
+    if oom_killed:
+        return True
+    if not stopped_for_time or not memory_limit_mb or not peak_memory_kb or peak_memory_kb <= 0:
+        return False
+    # Integer maths: peak_kb / (limit_mb * 1024) >= 90 / 100.
+    return peak_memory_kb * 100 >= memory_limit_mb * 1024 * MLE_NEAR_LIMIT_PERCENT
+
+
+def _time_stop_rule(outcome, time_limit_ms):
+    """Why the program was stopped for time (the TLE checks, in their old order), or None."""
+    if outcome.wall_backstop:
+        return f"in-sandbox wall-clock backstop ({outcome.timer_wall_ms} ms wall since the program started)"
+    if outcome.timed_out:
+        return "still running at the worker's last-resort deadline"
+    if outcome.exit_code == EXIT_SIGXCPU:
+        return "CPU limit signal SIGXCPU (ulimit -t soft limit)"
+    if outcome.cpu_measured and outcome.time_ms > time_limit_ms:
+        # Also covers the hard CPU limit's SIGKILL (a program that ignored SIGXCPU).
+        return f"CPU time {outcome.time_ms} ms > limit {time_limit_ms} ms"
+    return None
+
+
+def explain_verdict(outcome, time_limit_ms, memory_limit_mb=None):
     """
     (verdict or None, the rule that decided it). Checked in this order:
     MLE, TLE, OLE, RE; None means "ended normally: compare the output".
@@ -60,20 +109,22 @@ def explain_verdict(outcome, time_limit_ms):
     interpreter start-up on a slow machine never cause a TLE. A wall time
     (cpu_measured False: we killed it, or the timer was killed) never decides
     TLE by itself; only the backstops do.
+
+    memory_limit_mb (optional): with it, a program stopped for time near its
+    memory limit is MLE instead of TLE (is_memory_limit_exceeded). Without
+    it the verdicts are exactly as before.
     """
     if outcome.oom_killed:
         return Verdict.MEMORY_LIMIT_EXCEEDED, "MLE: Docker reports OOMKilled"
-    if outcome.wall_backstop:
-        return Verdict.TIME_LIMIT_EXCEEDED, (
-            f"TLE: in-sandbox wall-clock backstop ({outcome.timer_wall_ms} ms wall since the program started)"
-        )
-    if outcome.timed_out:
-        return Verdict.TIME_LIMIT_EXCEEDED, "TLE: still running at the worker's last-resort deadline"
-    if outcome.exit_code == EXIT_SIGXCPU:
-        return Verdict.TIME_LIMIT_EXCEEDED, "TLE: CPU limit signal SIGXCPU (ulimit -t soft limit)"
-    if outcome.cpu_measured and outcome.time_ms > time_limit_ms:
-        # Also covers the hard CPU limit's SIGKILL (a program that ignored SIGXCPU).
-        return Verdict.TIME_LIMIT_EXCEEDED, f"TLE: CPU time {outcome.time_ms} ms > limit {time_limit_ms} ms"
+    time_rule = _time_stop_rule(outcome, time_limit_ms)
+    if time_rule is not None:
+        peak_kb = getattr(outcome, "memory_kb", 0) or 0
+        if is_memory_limit_exceeded(outcome.oom_killed, True, peak_kb, memory_limit_mb):
+            return Verdict.MEMORY_LIMIT_EXCEEDED, (
+                f"MLE: stopped for time ({time_rule}) at peak memory {peak_kb} KB, "
+                f">= {MLE_NEAR_LIMIT_PERCENT}% of the {memory_limit_mb} MB limit"
+            )
+        return Verdict.TIME_LIMIT_EXCEEDED, f"TLE: {time_rule}"
     if outcome.output_exceeded:
         return Verdict.OUTPUT_LIMIT_EXCEEDED, "OLE: stdout over the output limit"
     if outcome.exit_code == EXIT_SIGKILL:
@@ -93,13 +144,13 @@ def explain_verdict(outcome, time_limit_ms):
 def log_run(label, outcome, verdict, rule):
     """One INFO line per test run in the worker log: everything that decided the verdict."""
     logger.info(
-        "%s: verdict %s (%s) | timer report: %s | CPU %s ms (user %s, system %s) | "
+        "%s: verdict %s (%s) | timer report: %s | CPU %s ms (user %s, system %s) | peak memory %s KB | "
         "wall in sandbox %s ms | wall seen by worker %s ms | Docker create+start %s ms | "
         "major page faults %s | involuntary switches %s | exit code %s | "
         "oom %s | output limit %s | worker deadline hit %s",
         label, verdict or "-", rule, outcome.report_note,
         _or_unknown(outcome.cpu_ms), _or_unknown(outcome.user_ms), _or_unknown(outcome.sys_ms),
-        _or_unknown(outcome.timer_wall_ms), outcome.wall_ms, outcome.docker_start_ms,
+        getattr(outcome, "memory_kb", 0) or "?", _or_unknown(outcome.timer_wall_ms), outcome.wall_ms, outcome.docker_start_ms,
         _or_unknown(outcome.major_faults), _or_unknown(outcome.involuntary_switches), outcome.exit_code,
         outcome.oom_killed, outcome.output_exceeded, outcome.timed_out,
     )
@@ -122,7 +173,7 @@ def evaluate_code(language, code, problem, test_cases, custom_input=None, stop_o
         results = []
         for test_case in test_cases:
             outcome = sandbox.run(test_case.input_data)
-            verdict, rule = explain_verdict(outcome, problem.time_limit_ms)
+            verdict, rule = explain_verdict(outcome, problem.time_limit_ms, problem.memory_limit_mb)
             if verdict is None:
                 actual = outcome.stdout.decode("utf-8", errors="replace")
                 matches = compare(actual, test_case.expected_output, problem.comparison_mode, problem.float_tolerance)
@@ -135,7 +186,7 @@ def evaluate_code(language, code, problem, test_cases, custom_input=None, stop_o
 
         if custom_input is not None:
             outcome = sandbox.run(custom_input)
-            verdict, rule = explain_verdict(outcome, problem.time_limit_ms)
+            verdict, rule = explain_verdict(outcome, problem.time_limit_ms, problem.memory_limit_mb)
             verdict = verdict or ""
             log_run(f"Problem {problem.pk} custom input ({language})", outcome, verdict, rule)
             results.append(_case_result(None, verdict, outcome))
@@ -149,6 +200,7 @@ def _case_result(test_case, verdict, outcome):
         is_custom_input=test_case is None,
         verdict=verdict,
         time_ms=outcome.time_ms,
+        memory_kb=getattr(outcome, "memory_kb", 0) or 0,
         exit_code=outcome.exit_code,
         output=storable_text(outcome.stdout),
         stderr=storable_text(outcome.stderr),
