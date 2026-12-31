@@ -19,33 +19,25 @@ final say on marks.
 
 ## Tech Stack
 
-- **Backend:** Django (Python)
-- **Frontend:** Django templates + HTMX + Bootstrap, Monaco code editor
-- **Database:** PostgreSQL
+- **Backend:** Django 5.2 (Python)
+- **Frontend:** Django templates + Bootstrap 5, plain code editor (textarea)
+- **Database:** PostgreSQL 16
 - **Queue / workers:** Celery + Redis
-- **Code execution:** Piston (self-hosted, sandboxed)
-- **AI judge:** LLM API (Groq/Gemini) with Pydantic validation
+- **Code execution:** our own Docker sandbox (one fresh locked-down container per test)
+- **AI judge:** LLM API (Anthropic / Groq / Gemini) with Pydantic validation, versioned prompts in `app/judge/ai_judge/`
 - **Email catcher:** Mailpit
-- **Tests:** pytest-django, Playwright
+- **Tests:** pytest-django
 
 ## Supported Languages
 
-_To be added._
-
-## Setup and Run
-
-# Setup and Run
+Python, C, C++
 
 ## Prerequisites
-
-Make sure you have the following installed:
 
 * Docker Desktop
 * Git
 
 ## 1. Configure Environment Variables
-
-First, create your `.env` file by copying the example file.
 
 **Windows (PowerShell):**
 
@@ -54,106 +46,80 @@ Copy-Item .env.example .env
 notepad .env
 ```
 
-**Configure the following values in your `.env` file:**
-
 | Variable | Description |
 |---|---|
 | `DJANGO_SECRET_KEY` | A long, random secret key |
 | `POSTGRES_PASSWORD` | Your preferred PostgreSQL password |
-| `ADMIN_EMAIL` | Your administrator email address |
-| `ADMIN_PASSWORD` | Your administrator password |
+| `DATABASE_URL` | Must use the same password as `POSTGRES_PASSWORD` |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | The administrator account |
+| `SEED_USER_PASSWORD` | Password for the demo teachers and students (must be strong) |
+| `DOCKER_SOCKET_GID` | `0` on Docker Desktop (see the comment in `.env.example`) |
 | `SITE_URL` | `http://localhost:8000` |
 
-### Generate Django Secret Key
-
-Run the following command to generate a secure random key:
+Generate a secret key:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
 
-**Important:** Use the same PostgreSQL password in both `POSTGRES_PASSWORD` and `DATABASE_URL`.
+**Security:** never commit `.env`. Check with `git status` that it is not listed.
 
-**Security Note:** Never commit your `.env` file to GitHub. Make sure it is included in `.gitignore`.
-
-You can verify this by running:
-
-```bash
-git status
-```
-
-Your `.env` file should not appear in the list of files to be committed.
-
-## 2. Build and Start the Application
-
-Open your terminal in the project root directory and execute the following commands in order.
-
-**Step 1: Build Docker containers**
+## 2. Build and Start
 
 ```bash
 docker compose build
-```
-
-**Step 2: Start all services**
-
-```bash
+docker compose --profile runners build runner-python runner-gcc
 docker compose up -d
-```
-
-**Step 3: Apply database migrations**
-
-```bash
 docker compose exec web python manage.py migrate
 ```
 
-**Step 4: Create the administrator account**
+The second command builds the sandbox images used to run student code.
+
+## 3. Load Demo Data
 
 ```bash
-docker compose exec web python manage.py ensure_admin
+docker compose exec web python manage.py seed
 ```
 
-## 3. Verify Application
+This creates the admin, 2 teachers, 10 students, 10 problems (2 public + 8 hidden
+tests each) and one sample test. It prints the test's access code. The command is safe
+to run again. Use `--essentials` to create only the admin account.
 
-Once all services are running, open the following URLs in your browser.
+## 4. Verify
 
 | Service | URL |
 |---|---|
-| Application Health Check | [http://localhost:8000/health](http://localhost:8000/health) |
-| Admin Login | [http://localhost:8000/admin-login](http://localhost:8000/admin-login) |
-| Mailpit (Email Testing) | [http://localhost:8025](http://localhost:8025) |
-
-## 4. Useful Docker Commands
-
-Here are some useful commands for managing your application:
-
-**View running containers:**
-
-```bash
-docker compose ps
-```
-
-**View application logs:**
-
-```bash
-docker compose logs -f
-```
-
-**Stop all services:**
-
-```bash
-docker compose down
-```
-
-**Restart all services:**
-
-```bash
-docker compose restart
-```
-
----
-
-**You're all set!** Your application should now be running locally through Docker Desktop.
+| Health check | [http://localhost:8000/health](http://localhost:8000/health) |
+| Admin login | [http://localhost:8000/admin-login](http://localhost:8000/admin-login) |
+| Mailpit (emails) | [http://localhost:8025](http://localhost:8025) |
 
 ## Demo Accounts
 
-_To be added (taken from `.env.example`)._
+Passwords come from your own `.env`; none are stored in the repository.
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `ADMIN_EMAIL` | `ADMIN_PASSWORD` |
+| Teachers | `teacher1@codearena.local`, `teacher2@codearena.local` | `SEED_USER_PASSWORD` |
+| Students | `student01@codearena.local` … `student10@codearena.local` | `SEED_USER_PASSWORD` |
+
+Students join the sample test with the access code printed by `seed`.
+
+## Running the Tests
+
+```bash
+docker compose exec web python -m pytest -p no:cacheprovider
+docker compose exec worker python -m pytest tests/test_sandbox.py -v -p no:cacheprovider
+```
+
+The second command runs the sandbox/malicious-code tests (they need Docker and the runner images).
+After adding files, rebuild first: `docker compose up -d --build`.
+
+## Useful Docker Commands
+
+```bash
+docker compose ps          # running containers
+docker compose logs -f     # live logs
+docker compose down        # stop everything
+docker compose down -v     # stop and delete the database
+```
