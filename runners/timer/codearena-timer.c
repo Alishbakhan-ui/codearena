@@ -22,10 +22,16 @@
  *   stderr : after the program and ALL of its processes are dead, the timer
  *            writes ONE report line as the very last bytes of stderr:
  *                "\nCODEARENA-TIMER <nonce> <cpu us> <wall us> <exit code> <wall_timeout 0|1>
- *                 <user us> <system us> <major page faults> <involuntary context switches>\n"
- *            (one line; the last four are only for diagnosing a slow machine:
- *            high system time / page faults = memory pressure, many
- *            involuntary switches = the program was starved of CPU)
+ *                 <user us> <system us> <major page faults> <involuntary context switches>
+ *                 <peak memory KB>\n"
+ *            (one line; user/system/faults/switches are only for diagnosing
+ *            a slow machine: high system time / page faults = memory
+ *            pressure, many involuntary switches = the program was starved
+ *            of CPU. The LAST field, added later, is the peak resident
+ *            memory in KB: getrusage(RUSAGE_CHILDREN).ru_maxrss, which on
+ *            Linux is the largest RSS of any single reaped descendant, in
+ *            kilobytes. New fields are only ever added at the END, so an
+ *            older worker that does not know them keeps working.)
  *   exit   : the program's exit code (128 + N if it was killed by signal N),
  *            or TIMER_FAILED if the timer itself could not work.
  *
@@ -256,6 +262,7 @@ int main(int argc, char **argv)
         unsigned long long cpu_us;
         int exit_code;
         unsigned long long user_us, sys_us;
+        long peak_memory_kb;
         char report[256];
         int length;
 
@@ -264,6 +271,9 @@ int main(int argc, char **argv)
         user_us = (unsigned long long)usage.ru_utime.tv_sec * 1000000ULL + (unsigned long long)usage.ru_utime.tv_usec;
         sys_us = (unsigned long long)usage.ru_stime.tv_sec * 1000000ULL + (unsigned long long)usage.ru_stime.tv_usec;
         cpu_us = user_us + sys_us;
+        /* Peak memory (KB on Linux) of the largest process the program ran.
+         * Same getrusage() call, so it also counts background processes. */
+        peak_memory_kb = usage.ru_maxrss > 0 ? (long)usage.ru_maxrss : 0L;
         if (WIFEXITED(status))
             exit_code = WEXITSTATUS(status);
         else if (WIFSIGNALED(status))
@@ -273,9 +283,10 @@ int main(int argc, char **argv)
 
         /* The leading "\n" puts the report on its own line even if the
          * program's stderr did not end with a newline. */
-        length = snprintf(report, sizeof report, "\nCODEARENA-TIMER %s %llu %lld %d %d %llu %llu %ld %ld\n",
+        length = snprintf(report, sizeof report, "\nCODEARENA-TIMER %s %llu %lld %d %d %llu %llu %ld %ld %ld\n",
                           nonce, cpu_us, ended_us - started_us, exit_code, wall_timeout,
-                          user_us, sys_us, (long)usage.ru_majflt, (long)usage.ru_nivcsw);
+                          user_us, sys_us, (long)usage.ru_majflt, (long)usage.ru_nivcsw,
+                          peak_memory_kb);
         if (length <= 0 || (size_t)length >= sizeof report)
             fail("report too long");
         write_all(STDERR_FILENO, report, (size_t)length);

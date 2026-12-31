@@ -67,6 +67,8 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
+            # Date/time filters in every template (core/templatetags/datetimes.py).
+            "builtins": ["core.templatetags.datetimes"],
         },
     },
 ]
@@ -88,6 +90,12 @@ CACHES = {
         "KEY_PREFIX": "codearena",
     }
 }
+
+# Rate limit for "Run" (judge/ratelimit.py, counted in the cache above):
+# per user, at most this many runs per minute and per hour. Submit is not
+# limited by this (it has the per-problem submission limit of the test).
+RUN_RATE_LIMIT_PER_MINUTE = env.int("RUN_RATE_LIMIT_PER_MINUTE", default=10)
+RUN_RATE_LIMIT_PER_HOUR = env.int("RUN_RATE_LIMIT_PER_HOUR", default=30)
 
 CELERY_BROKER_URL = REDIS_URL
 CELERY_RESULT_BACKEND = REDIS_URL
@@ -125,6 +133,9 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Karachi"
 USE_I18N = True
 USE_TZ = True
+# 12-hour times with AM/PM ("30 Dec 2026, 11:30 PM"), also in Django admin.
+# Same formats as core/timefmt.py, which templates and emails use.
+FORMAT_MODULE_PATH = ["config.formats"]
 
 # --- Static and media files -----------------------------------------------
 STATIC_URL = "static/"
@@ -156,9 +167,15 @@ MESSAGE_TAGS = {message_constants.ERROR: "danger"}
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
+# A friendly "This page expired" page instead of Django's technical CSRF page.
+CSRF_FAILURE_VIEW = "core.views.csrf_failure"
 
 # --- AI features (used in later tasks) ------------------------------------
 AI_ENABLED = env.bool("AI_ENABLED", default=False)
 AI_PROVIDER = env("AI_PROVIDER", default="")
 AI_API_KEY = env("AI_API_KEY", default="")
 AI_MODEL = env("AI_MODEL", default="")
+
+# --- Version (shown on /manage/settings/; optional) -----------------------
+APP_VERSION = env("APP_VERSION", default="")
+APP_COMMIT = env("APP_COMMIT", default="")

@@ -13,13 +13,42 @@
   <div class="ca-page-head">
     <div class="ca-min-0">
       <h1 class="ca-page-title">{{ exam.title }}</h1>
-      <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-        {% include "student/includes/attempt_state.html" %}
-        <span class="small text-muted">{{ exam.duration_minutes }} minutes · closes {{ exam.closes_at|date:"Y-m-d H:i" }}</span>
-      </div>
+      {# ONE status line: where the student stands, in words. #}
+      <p class="ca-status-line">
+        {% if state == "running" %}
+          <span class="ca-status-word is-running"><i class="bi bi-play-circle" aria-hidden="true"></i>In progress:</span>
+          <span>time left {% include "student/includes/countdown.html" with until=deadline reload=True %}</span>
+        {% elif state == "finished" and released %}
+          <span class="ca-status-word is-done"><i class="bi bi-trophy" aria-hidden="true"></i>Finished:</span>
+          <span><span class="ca-num fw-semibold">{{ marks|floatformat:"-2" }} / {{ out_of }}</span> marks</span>
+        {% elif state == "finished" %}
+          <span class="ca-status-word is-done"><i class="bi bi-check2-circle" aria-hidden="true"></i>Finished:</span>
+          <span>results not released yet. Your teacher releases them after marking.</span>
+        {% elif state == "ready" %}
+          <span class="ca-status-word is-open"><i class="bi bi-broadcast" aria-hidden="true"></i>Open now:</span>
+          <span>press Start test when you are ready. You get {{ exam.duration_minutes }} minutes.</span>
+        {% elif state == "upcoming" %}
+          <span class="ca-status-word"><i class="bi bi-calendar-event" aria-hidden="true"></i>Not started:</span>
+          <span>opens <span class="ca-num">{{ exam.opens_at|ca_datetime }}</span>.</span>
+        {% else %}
+          <span class="ca-status-word"><i class="bi bi-x-circle" aria-hidden="true"></i>Missed:</span>
+          <span>this test closed before you started it.</span>
+        {% endif %}
+      </p>
+      <p class="small text-muted mb-0">
+        {% if state == "finished" %}
+          {% if attempt.submitted_at %}You finished on{% else %}Time ran out on{% endif %} <span class="ca-num">{{ attempt.submitted_at|default:deadline|ca_datetime }}</span>
+        {% else %}
+          {{ exam.duration_minutes }} minutes · closes <span class="ca-num">{{ exam.closes_at|ca_datetime }}</span>
+        {% endif %}
+      </p>
     </div>
     {% if state == "running" %}
       <div class="ca-page-actions align-items-center">
+        {# Optional. student.js shows it only if the browser supports fullscreen (requested on this click only). #}
+        <button type="button" class="btn btn-outline-secondary" data-ca-fs-start hidden>
+          <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>Start in fullscreen
+        </button>
         <form method="post" action="{% url 'student_test_finish' exam.pk %}" class="m-0" data-ca-confirm="Finish the test now? You cannot run or submit code afterwards.">
           {% csrf_token %}
           <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-flag" aria-hidden="true"></i>Finish test</button>
@@ -47,8 +76,8 @@
         <section class="ca-section">
           <div class="ca-section-head"><h2>About this test</h2></div>
           <dl class="ca-facts">
-            <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|date:"Y-m-d H:i" }}</dd></div>
-            <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|date:"Y-m-d H:i" }}</dd></div>
+            <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|ca_datetime }}</dd></div>
+            <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|ca_datetime }}</dd></div>
             <div><dt>Duration</dt><dd>{{ exam.duration_minutes }} minutes</dd></div>
             <div><dt>Problems</dt><dd class="ca-num">{{ problem_count }}</dd></div>
             <div><dt>Languages</dt><dd>{{ exam.get_allowed_languages_display|join:", " }}</dd></div>
@@ -61,7 +90,7 @@
           <div class="ca-highlight" data-bs-theme="dark">
             <div class="ca-hl-body">
               <h2 class="ca-hl-title"><i class="bi bi-calendar-event" aria-hidden="true"></i>Not open yet</h2>
-              <p class="ca-hl-sub">This test opens on {{ exam.opens_at|date:"l j F, H:i" }}. Keep this page open: it reloads by itself when the test opens.</p>
+              <p class="ca-hl-sub">This test opens on {{ exam.opens_at|ca_datetime:"weekday" }}. Keep this page open: it reloads by itself when the test opens.</p>
               {% include "student/includes/countdown.html" with until=exam.opens_at reload=True ended_text="Opening…" %}
             </div>
           </div>
@@ -69,13 +98,26 @@
           <section class="ca-section">
             <div class="ca-section-head"><h2>Before you start</h2></div>
             <ul class="ca-list ca-rules mb-4">
-              <li><span><i class="bi bi-stopwatch" aria-hidden="true"></i>You get {{ exam.duration_minutes }} minutes from the moment you press Start, but the test ends at {{ exam.closes_at|date:"H:i" }} on {{ exam.closes_at|date:"j F" }} at the latest.</span></li>
-              <li><span><i class="bi bi-floppy" aria-hidden="true"></i>Your code is saved automatically.</span></li>
+              <li><span><i class="bi bi-stopwatch" aria-hidden="true"></i>You get {{ exam.duration_minutes }} minutes from the moment you press Start, but the test ends at <span class="ca-num">{{ exam.closes_at|ca_datetime }}</span> at the latest.</span></li>
+              <li><span><i class="bi bi-floppy" aria-hidden="true"></i>Your code is saved automatically. When the time runs out, your last saved code is submitted for you.</span></li>
               <li><span><i class="bi bi-window-stack" aria-hidden="true"></i>Every time you leave this window it is recorded. Your teacher sees the count.</span></li>
               <li><span><i class="bi bi-clipboard-x" aria-hidden="true"></i>Paste is disabled in the code editor.</span></li>
+              <li><span><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>You can work in fullscreen (optional).</span></li>
             </ul>
             <form method="post" action="{% url 'student_test_start' exam.pk %}" class="m-0">
               {% csrf_token %}
+              {# The server refuses to start without this box (attempts/services.py start_attempt). #}
+              <div class="ca-notice mb-3">
+                <p class="ca-notice-text" id="ca-rules-notice">
+                  <i class="bi bi-shield-check" aria-hidden="true"></i>
+                  Tab switches, paste attempts and leaving fullscreen are recorded. Your teacher may review them. Nothing happens automatically.
+                </p>
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" name="accept_rules" value="1" id="ca-accept-rules"
+                         aria-describedby="ca-rules-notice" required>
+                  <label class="form-check-label" for="ca-accept-rules">I have read this notice and accept it.</label>
+                </div>
+              </div>
               <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill" aria-hidden="true"></i>Start test</button>
             </form>
           </section>
@@ -88,55 +130,50 @@
 
   {# ================= Started (running or finished) ================= #}
   {% else %}
-    {% if state == "finished" %}
-      <div class="ca-stats">
-        <div class="ca-stat">
-          <div class="ca-stat-num is-text">{% if attempt.submitted_at %}You finished this test{% else %}Time is up{% endif %}</div>
-          <div class="ca-stat-label">Ended <span class="ca-num">{{ attempt.submitted_at|default:deadline|date:"Y-m-d H:i" }}</span></div>
-        </div>
-        <div class="ca-stat">
-          {% if exam.results_released %}
-            <div class="ca-stat-num">{{ marks|floatformat:"-2" }}<small> / {{ out_of }}</small></div>
-            <div class="ca-stat-label">Marks</div>
-          {% else %}
-            <div class="ca-stat-num is-text">Results not released yet</div>
-            <div class="ca-stat-label">Your teacher releases them after marking.</div>
-          {% endif %}
-        </div>
-      </div>
+    {% if feedback_level == "verdict" %}
+      <div class="ca-note mb-3"><i class="bi bi-info-circle" aria-hidden="true"></i><span>During this test you see the verdict of each submission and how many tests passed, but not the result of every test. You see everything when your teacher releases the results.</span></div>
+    {% elif feedback_level == "submitted" %}
+      <div class="ca-note mb-3"><i class="bi bi-info-circle" aria-hidden="true"></i><span>During this test your submissions only show "Submitted". You see your results when your teacher releases them.</span></div>
     {% endif %}
 
     <section class="ca-section">
-      <div class="ca-section-head"><h2>Problems</h2><span class="ca-section-sub">{{ rows|length }} in this test</span></div>
+      <div class="ca-section-head"><h2>Problems</h2><span class="ca-section-sub">{{ rows|length }} in this test{% if feedback_level != "submitted" and rows %} · {{ solved_count }} solved{% endif %}</span></div>
       {% if rows %}
         <div class="table-responsive ca-table-wrap">
-          <table class="table ca-table align-middle">
+          <table class="table ca-table ca-problem-rows align-middle">
             <thead>
-              <tr><th>#</th><th>Problem</th><th>Difficulty</th><th class="text-end">Marks</th>{% if released %}<th class="text-end">Score</th>{% endif %}<th>Your best</th><th class="text-end">Submissions</th><th class="text-end"></th></tr>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Problem</th>
+                <th scope="col">Status</th>
+                {% if released %}<th scope="col" class="text-end">Score</th>{% endif %}
+                <th scope="col" class="text-end">Submissions</th>
+                <th scope="col" class="text-end"><span class="visually-hidden">Action</span></th>
+              </tr>
             </thead>
             <tbody>
               {% for row in rows %}
                 <tr class="ca-row-link">
                   <td class="ca-num">{{ forloop.counter }}</td>
-                  <td><a class="ca-row-anchor" href="{% url 'student_solve' exam.pk row.problem.pk %}">{{ row.problem.title }}</a></td>
-                  <td>{% include "problems/includes/difficulty_pill.html" with problem=row.problem %}</td>
-                  <td class="text-end ca-num">{{ row.problem.marks }}</td>
+                  <td>
+                    <a class="ca-row-anchor fw-semibold" href="{% url 'student_solve' exam.pk row.problem.pk %}">{{ row.problem.title }}</a>
+                    <div class="mt-1">{% include "problems/includes/difficulty_pill.html" with problem=row.problem %}</div>
+                  </td>
+                  <td class="ca-nowrap">
+                    {% if row.status == "solved" %}<span class="ca-pstatus is-solved"><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Solved ✓</span>
+                    {% elif row.status == "tried" %}<span class="ca-pstatus is-tried"><i class="bi bi-dash-circle" aria-hidden="true"></i>Tried</span>
+                    {% elif row.status == "submitted" %}<span class="ca-pstatus is-submitted"><i class="bi bi-send-check" aria-hidden="true"></i>Submitted</span>
+                    {% elif row.status == "judging" %}<span class="ca-pstatus is-judging"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Being judged</span>
+                    {% else %}<span class="ca-pstatus"><i class="bi bi-circle" aria-hidden="true"></i>Not started</span>{% endif %}
+                    {% if row.best.auto_submitted %}{% include "judge/includes/auto_tag.html" %}{% endif %}
+                  </td>
                   {% if released %}
                     <td class="text-end ca-nowrap"><span class="ca-num fw-semibold">{{ row.result.final|floatformat:"-2" }}</span><span class="small text-muted"> / {{ row.problem.marks }}</span></td>
                   {% endif %}
-                  <td class="ca-nowrap">
-                    {% if row.best %}
-                      {% include "judge/includes/verdict_badge.html" with verdict=row.best.verdict verdict_status=row.best.status student_view=True %}
-                      <span class="small text-muted ca-num ms-1">{{ row.best.passed_count }}/{{ row.best.total_count }}</span>
-                    {% else %}
-                      <span class="small text-muted">Not submitted</span>
-                    {% endif %}
-                    {% if row.judging %}<span class="ca-verdict ca-v-pending ms-1" title="A run or submission is being judged"><span class="spinner-border" aria-hidden="true"></span>Judging</span>{% endif %}
-                  </td>
-                  <td class="text-end ca-num small">{{ row.used }} / {{ exam.max_submissions_per_problem }}</td>
+                  <td class="text-end ca-nowrap small"><span class="ca-num">{{ row.used }}</span> of <span class="ca-num">{{ exam.max_submissions_per_problem }}</span></td>
                   <td class="text-end">
                     <a class="btn btn-sm {% if state == 'running' %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{% url 'student_solve' exam.pk row.problem.pk %}">
-                      {% if state == "running" %}Solve{% else %}View{% endif %}
+                      {% if state == "running" %}Solve{% else %}View{% endif %}<span class="visually-hidden"> {{ row.problem.title }}</span>
                     </a>
                   </td>
                 </tr>

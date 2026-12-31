@@ -4,12 +4,20 @@ from django.utils.text import slugify
 
 from accounts.forms import BootstrapFormMixin
 from accounts.models import User
+from core.platform import enabled_language_choices, enabled_languages
 
 from .constants import LANGUAGES, MAX_CODE_CHARS, MAX_TEST_DATA_CHARS, MAX_UPLOAD_BYTES, Language
-from .models import Exam, ExamProblem, Problem, ReferenceSolution, TestCase
+from .models import EXAM_MAX_YEAR, EXAM_MIN_YEAR, Exam, ExamProblem, Problem, ReferenceSolution, TestCase
 from .test_case_json import normalize_newlines, parse_test_cases_json
 
 MONOSPACE = {"class": "font-monospace", "spellcheck": "false"}
+
+# The browser's date-time picker accepts only these (4-digit years); Exam.clean checks the same on the server.
+DATETIME_RANGE = {"min": f"{EXAM_MIN_YEAR}-01-01T00:00", "max": f"{EXAM_MAX_YEAR}-12-31T23:59"}
+DATETIME_INVALID = (
+    f"Enter a date and time with a 4-digit year between {EXAM_MIN_YEAR} and {EXAM_MAX_YEAR}, "
+    "for example 30 Dec 2026, 11:30 PM."
+)
 
 
 # --- Problems -------------------------------------------------------------------
@@ -21,10 +29,15 @@ class ProblemForm(BootstrapFormMixin, forms.ModelForm):
     Run reference check buttons, so their rules cannot be skipped.
     """
 
-    # The groups of fields shown on the page, in order.
+    # The groups of fields always shown on the page, in order.
     FIELD_GROUPS = [
-        ("Basics", ["title", "slug", "difficulty", "tags"]),
+        ("Basics", ["title", "difficulty", "tags"]),
         ("Statement", ["statement", "input_format", "output_format", "constraints"]),
+    ]
+    # Folded into "Advanced settings" (defaults are fine for most problems). The
+    # section opens by itself when one of these fields has an error.
+    ADVANCED_GROUPS = [
+        ("Web address", ["slug"]),
         ("Limits and judging", ["time_limit_ms", "memory_limit_mb", "comparison_mode", "float_tolerance",
                                 "stop_on_first_fail"]),
         ("Scoring", ["marks", "public_tests_count", "test_weight_percent", "ai_weight_percent", "marking_notes"]),
@@ -72,6 +85,14 @@ class ProblemForm(BootstrapFormMixin, forms.ModelForm):
     def grouped_fields(self):
         """[(group title, [bound fields]), ...] for the template."""
         return [(title, [self[name] for name in names]) for title, names in self.FIELD_GROUPS]
+
+    def advanced_groups(self):
+        """The groups inside "Advanced settings", same shape as grouped_fields()."""
+        return [(title, [self[name] for name in names]) for title, names in self.ADVANCED_GROUPS]
+
+    def advanced_has_errors(self):
+        """True if a field inside "Advanced settings" has an error (the section is then shown open)."""
+        return any(self[name].errors for _, names in self.ADVANCED_GROUPS for name in names)
 
     def clean_slug(self):
         slug = self.cleaned_data.get("slug")
@@ -170,6 +191,16 @@ class ReferenceSolutionForm(BootstrapFormMixin, forms.ModelForm):
         model = ReferenceSolution
         fields = ["language", "code"]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Enabled languages only; a saved solution keeps its language even if it was turned off later.
+        self.saved_language = self.instance.language if self.instance.pk else ""
+        keep = [self.saved_language] if self.saved_language else []
+        self.fields["language"].choices = enabled_language_choices(keep=keep)
+        self.fields["language"].error_messages["invalid_choice"] = (
+            "This language is turned off on this platform. Choose another language."
+        )
+
     def clean_code(self):
         return normalize_newlines(self.cleaned_data["code"])
 
@@ -180,8 +211,18 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
     # The fields shown at the top of the page, in order (problems come after).
     MAIN_FIELDS = [
         "title", "description", "opens_at", "closes_at", "duration_minutes", "allowed_languages",
-        "max_submissions_per_problem", "scoring_mode", "counted_submission", "wrong_attempt_penalty",
-        "exam_password", "remove_password", "assigned_students",
+        "max_submissions_per_problem", "during_test_feedback", "scoring_mode", "counted_submission",
+        "wrong_attempt_penalty", "exam_password", "remove_password", "assigned_students",
+    ]
+
+    # Longer labels for the "During the test, students see" choices (the model keeps the short names).
+    FEEDBACK_CHOICES = [
+        (Exam.DuringTestFeedback.FULL,
+         "Full results: the verdict and the result of every test (hidden tests show only their verdict)"),
+        (Exam.DuringTestFeedback.VERDICT,
+         "Verdict only: the verdict and how many tests passed, without the per-test details"),
+        (Exam.DuringTestFeedback.SUBMITTED,
+         'Only "Submitted": no verdict at all until you release the results'),
     ]
 
     allowed_languages = forms.MultipleChoiceField(
@@ -206,23 +247,39 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
         model = Exam
         fields = [
             "title", "description", "opens_at", "closes_at", "duration_minutes", "allowed_languages",
-            "max_submissions_per_problem", "scoring_mode", "counted_submission", "wrong_attempt_penalty",
-            "assigned_students",
+            "max_submissions_per_problem", "during_test_feedback", "scoring_mode", "counted_submission",
+            "wrong_attempt_penalty", "assigned_students",
         ]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 3}),
-            "opens_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
-            "closes_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"),
+            # min/max keep the browser's picker to 4-digit years; the server checks the same range (Exam.clean).
+            "opens_at": forms.DateTimeInput(attrs={"type": "datetime-local", **DATETIME_RANGE}, format="%Y-%m-%dT%H:%M"),
+            "closes_at": forms.DateTimeInput(attrs={"type": "datetime-local", **DATETIME_RANGE}, format="%Y-%m-%dT%H:%M"),
+            "during_test_feedback": forms.RadioSelect,
         }
         labels = {
             "max_submissions_per_problem": "Submission limit per problem",
             "wrong_attempt_penalty": "Penalty per wrong attempt (%)",
         }
-        help_texts = {"opens_at": "Pakistan time (Asia/Karachi).", "closes_at": "Pakistan time (Asia/Karachi)."}
+        help_texts = {
+            "opens_at": f"Pakistan time (Asia/Karachi). Years {EXAM_MIN_YEAR} to {EXAM_MAX_YEAR}.",
+            "closes_at": "Pakistan time (Asia/Karachi). Must be after the opening time.",
+            "during_test_feedback": (
+                "What students see after each Submit while the test is running. Once you release the results "
+                "and their test is over, they see the full results. Run (examples and custom input) always shows its results."
+            ),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         exam = self.instance
+
+        for name in ("opens_at", "closes_at"):
+            self.fields[name].error_messages["invalid"] = DATETIME_INVALID
+        self.fields["during_test_feedback"].choices = self.FEEDBACK_CHOICES
+        # The page always sends a choice (one radio button is always selected). A post
+        # without it keeps the saved choice (or "Full results" for a new test).
+        self.fields["during_test_feedback"].required = False
 
         # Active students, plus any inactive ones already assigned (so saving
         # the form does not silently remove them).
@@ -232,6 +289,11 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["assigned_students"].queryset = (
             User.objects.filter(student_filter, role=User.Role.STUDENT).order_by("last_name", "first_name", "email")
         )
+
+        # Only the languages the admin has enabled. A saved test keeps languages
+        # that were turned off later (marked "turned off"), but none can be added.
+        self.saved_languages = list(exam.allowed_languages) if exam.pk else []
+        self.fields["allowed_languages"].choices = enabled_language_choices(keep=self.saved_languages)
 
         if exam.has_password:
             self.fields["exam_password"].label = "New password (optional)"
@@ -260,8 +322,24 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
 
         self.style_fields()  # Style the fields added above.
 
+    def clean_during_test_feedback(self):
+        value = self.cleaned_data.get("during_test_feedback")
+        if value:
+            return value
+        return self.instance.during_test_feedback or Exam.DuringTestFeedback.FULL
+
     def main_fields(self):
         return [self[name] for name in self.MAIN_FIELDS if name in self.fields]
+
+    def clean_allowed_languages(self):
+        languages = self.cleaned_data["allowed_languages"]
+        enabled = enabled_languages()
+        added_off = [code for code in languages if code not in enabled and code not in self.saved_languages]
+        if added_off:
+            raise forms.ValidationError("A language that is turned off on this platform cannot be added.")
+        if not any(code in enabled for code in languages):
+            raise forms.ValidationError("Choose at least one language that is turned on.")
+        return languages
 
     def problem_rows(self):
         """[(problem, checkbox, order box), ...] for the template."""

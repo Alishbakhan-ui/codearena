@@ -24,8 +24,9 @@
       <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small text-muted">
         {% include "includes/person.html" with person=submission.user sub=None %}
         <span>· {{ submission.get_kind_display }} · {{ submission.get_language_display }} ·
-          <span class="ca-num">{{ submission.created_at|date:"Y-m-d H:i:s" }}</span></span>
+          <span class="ca-num">{{ submission.created_at|ca_datetime:"seconds" }}</span></span>
         {% if manage_exam %}<span>· {{ submission.problem.title }} in <a href="{% url 'exam_results' exam.pk %}">{{ exam.title }}</a></span>{% endif %}
+        {% if submission.auto_submitted %}{% include "judge/includes/auto_tag.html" %}{% endif %}
         {% if submission.flagged_for_review %}<span class="ca-badge ca-badge-danger"><i class="bi bi-flag-fill" aria-hidden="true"></i>Flagged</span>{% endif %}
       </div>
     </div>
@@ -76,6 +77,10 @@
       <div class="ca-stat-num">{{ submission.max_time_ms }}<small> ms</small></div>
       <div class="ca-stat-label">Max time, limit <span class="ca-num">{{ submission.problem.time_limit_ms }}</span> ms</div>
     </div>
+    <div class="ca-stat">
+      <div class="ca-stat-num">{{ submission.max_memory_kb|memory }}</div>
+      <div class="ca-stat-label">Peak memory, limit <span class="ca-num">{{ submission.problem.memory_limit_mb }}</span> MB</div>
+    </div>
   </div>
 
   <section class="ca-section">
@@ -121,7 +126,7 @@
         <section class="ca-section">
           <div class="ca-section-head">
             <h2>Feedback</h2>
-            {% if submission.feedback_updated_at %}<span class="ca-section-sub">Saved <span class="ca-num">{{ submission.feedback_updated_at|date:"Y-m-d H:i" }}</span></span>{% endif %}
+            {% if submission.feedback_updated_at %}<span class="ca-section-sub">Saved <span class="ca-num">{{ submission.feedback_updated_at|ca_datetime }}</span></span>{% endif %}
           </div>
           <form method="post" action="{% url 'teacher_submission_feedback' submission.pk %}">
             {% csrf_token %}
@@ -137,7 +142,7 @@
                 <li>
                   <span>{% include "judge/includes/verdict_badge.html" with verdict=item.verdict verdict_status=None %}
                     <span class="ca-num ms-1">{% if item.test_score is not None %}{{ item.test_score|floatformat:"-2" }} / {{ submission.problem.marks }}{% else %}–{% endif %}</span></span>
-                  <span class="small text-muted ca-num">{{ item.judged_at|date:"Y-m-d H:i:s" }}</span>
+                  <span class="small text-muted ca-num">{{ item.judged_at|ca_datetime:"seconds" }}</span>
                 </li>
               {% endfor %}
             </ul>
@@ -161,11 +166,11 @@
       <div class="table-responsive ca-table-wrap">
         <table class="table ca-table ca-fixed-table align-top">
           <colgroup>
-            <col style="width: 7.5rem"><col style="width: 5.5rem"><col style="width: 5rem"><col style="width: 4.5rem">
+            <col style="width: 7.5rem"><col style="width: 5.5rem"><col style="width: 6.5rem"><col style="width: 4.5rem">
             <col><col><col><col>
           </colgroup>
           <thead>
-            <tr><th>Test</th><th>Verdict</th><th>Time</th><th>Exit</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
+            <tr><th>Test</th><th>Verdict</th><th>Time / memory</th><th>Exit</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
           </thead>
           <tbody>
             {% for result in results %}
@@ -181,7 +186,10 @@
                   {% endif %}
                 </td>
                 <td>{% include "judge/includes/verdict_badge.html" with verdict=result.verdict verdict_status=None %}</td>
-                <td class="ca-num ca-nowrap">{{ result.time_ms }} ms</td>
+                <td class="ca-nowrap">
+                  <div class="ca-num">{{ result.time_ms }} ms</div>
+                  <div class="ca-num ca-mem" title="Peak memory">{{ result.memory_kb|memory }}</div>
+                </td>
                 <td class="ca-num">{{ result.exit_code|default_if_none:"–" }}</td>
                 <td>
                   {% if result.is_custom_input %}

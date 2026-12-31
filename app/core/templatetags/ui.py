@@ -9,7 +9,11 @@ AVATAR_TONES = 5
 # URL name prefixes (or full names) -> sidebar section.
 NAV_SECTIONS = [
     ("dashboard", ("manage_home", "teacher_home", "student_home")),
+    ("import", ("user_import",)),  # Before "users": user_import* would match "user_" too.
     ("users", ("user_",)),
+    ("settings", ("manage_settings",)),
+    ("admin_submissions", ("manage_submission",)),
+    ("audit", ("manage_audit",)),
     ("problems", ("problem_", "test_case_", "starter_code_", "reference_solution_", "try_code",
                   "teacher_submission_")),
     ("tests", ("exam_",)),
@@ -20,6 +24,7 @@ NAV_SECTIONS = [
 SECTION_TITLES = {
     "dashboard": "Dashboard", "users": "Users", "problems": "Problems", "tests": "Tests",
     "join": "Join a test", "my_tests": "My tests",
+    "import": "Import students", "settings": "Settings", "admin_submissions": "Submissions", "audit": "Audit log",
 }
 
 

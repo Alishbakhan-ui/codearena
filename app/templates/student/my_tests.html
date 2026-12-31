@@ -27,9 +27,9 @@
                   <a class="ca-row-anchor" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
                   <div class="small text-muted">{{ attempt.exam.duration_minutes }} minutes</div>
                 </td>
-                <td>{% include "student/includes/attempt_state.html" with state=attempt.current_state %}</td>
-                <td class="ca-num small ca-nowrap">{{ attempt.exam.opens_at|date:"Y-m-d H:i" }}</td>
-                <td class="ca-num small ca-nowrap">{{ attempt.exam.closes_at|date:"Y-m-d H:i" }}</td>
+                <td>{% include "student/includes/attempt_state.html" with state=attempt.current_state released=attempt.exam.results_released %}</td>
+                <td class="ca-num small ca-nowrap">{{ attempt.exam.opens_at|ca_datetime }}</td>
+                <td class="ca-num small ca-nowrap">{{ attempt.exam.closes_at|ca_datetime }}</td>
                 <td>
                   {% if attempt.current_state == "finished" %}
                     {% include "student/includes/result_cell.html" %}

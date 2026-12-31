@@ -12,6 +12,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
+from attempts.notices import notify_assigned, schedule_reminder
+from core.platform import ai_feedback_default, exam_form_defaults
 
 from .forms import ExamForm
 from .models import Exam
@@ -39,9 +41,11 @@ def exam_list(request):
 
 @teacher_or_admin
 def exam_create(request):
-    form = ExamForm(request.POST or None)
+    # A new test starts with the admin's defaults (/manage/settings/).
+    form = ExamForm(request.POST or None, initial=exam_form_defaults())
     if request.method == "POST" and form.is_valid():
         form.instance.created_by = request.user
+        form.instance.show_ai_feedback = ai_feedback_default()
         with transaction.atomic():  # The test, its problems and students are saved together, or not at all.
             exam = form.save()
         messages.success(request, f'Created the test "{exam.title}".')
@@ -49,15 +53,28 @@ def exam_create(request):
     return render(request, "problems/exam_form.html", {"form": form, "title": "New test"})
 
 
+def _assigned_message(count):
+    return f" {count} \"test assigned\" email{'s' if count != 1 else ''} queued." if count else ""
+
+
 @teacher_or_admin
 def exam_edit(request, pk):
     exam = get_own_exam(request, pk)
     title = f"Edit test: {exam.title}"
+    old_opens_at = exam.opens_at
+    old_student_ids = set(exam.assigned_students.values_list("pk", flat=True))
     form = ExamForm(request.POST or None, instance=exam)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
-            form.save()
-        messages.success(request, "Test saved.")
+            exam = form.save()
+        # A published test: email ONLY the students this edit added (each student only
+        # ever once), and schedule a new reminder if the opening time moved.
+        # Never raises; a failed email does not stop the save.
+        added = exam.assigned_students.exclude(pk__in=old_student_ids).values_list("pk", flat=True)
+        emailed = notify_assigned(exam, students=list(added))
+        if exam.is_published and exam.opens_at != old_opens_at:
+            schedule_reminder(exam)
+        messages.success(request, "Test saved." + _assigned_message(emailed))
         return redirect("exam_detail", pk=exam.pk)
     return render(request, "problems/exam_form.html", {"form": form, "title": title, "exam": exam})
 
@@ -87,7 +104,14 @@ def exam_publish(request, pk):
     else:
         exam.is_published = True
         exam.save(update_fields=["is_published"])
-        messages.success(request, f"Test published. Students can join it with the access code {exam.access_code}.")
+        # Emails (attempts/notices.py): "test assigned" to every assigned student
+        # not emailed before, and a reminder 1 hour before it opens. Never raise.
+        emailed = notify_assigned(exam)
+        schedule_reminder(exam)
+        messages.success(
+            request,
+            f"Test published. Students can join it with the access code {exam.access_code}." + _assigned_message(emailed),
+        )
     return redirect("exam_detail", pk=exam.pk)
 
 

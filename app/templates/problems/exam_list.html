@@ -33,8 +33,8 @@
                   {% if exam.results_released %}<div class="small text-muted">Results released</div>{% endif %}
                 </td>
                 <td class="ca-nowrap">{% include "problems/includes/exam_published_badge.html" %} {% include "problems/includes/exam_status_badge.html" %}</td>
-                <td class="ca-num small ca-nowrap">{{ exam.opens_at|date:"Y-m-d H:i" }}</td>
-                <td class="ca-num small ca-nowrap">{{ exam.closes_at|date:"Y-m-d H:i" }}</td>
+                <td class="ca-num small ca-nowrap">{{ exam.opens_at|ca_datetime }}</td>
+                <td class="ca-num small ca-nowrap">{{ exam.closes_at|ca_datetime }}</td>
                 <td class="text-center ca-num">{{ exam.problem_count }}</td>
                 <td class="text-center ca-num">{{ exam.student_count }}</td>
                 {% if user.role == "admin" %}<td>{% include "includes/person.html" with person=exam.created_by sub=None %}</td>{% endif %}

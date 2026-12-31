@@ -135,7 +135,7 @@
                     <td class="text-end ca-num ca-nowrap">
                       {% if submission.test_score is not None %}{{ submission.test_score|floatformat:"-1" }} / {{ submission.problem.marks }}{% else %}–{% endif %}
                     </td>
-                    <td class="text-end text-muted ca-nowrap small" title="{{ submission.created_at|date:'Y-m-d H:i:s' }}">{{ submission.created_at|timesince }} ago</td>
+                    <td class="text-end text-muted ca-nowrap small" title="{{ submission.created_at|ca_datetime:'seconds' }}">{{ submission.created_at|timesince }} ago</td>
                   </tr>
                 {% endfor %}
               </tbody>

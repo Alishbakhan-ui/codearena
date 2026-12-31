@@ -18,6 +18,14 @@ TONES = {
     Verdict.INTERNAL_ERROR: "ie",
 }
 
+# Limit verdicts get a small Bootstrap icon on their amber square, so they stand
+# out from the solid squares in both themes (colour is never the only signal).
+ICONS = {
+    Verdict.TIME_LIMIT_EXCEEDED: "clock",
+    Verdict.MEMORY_LIMIT_EXCEEDED: "cpu",
+    Verdict.OUTPUT_LIMIT_EXCEEDED: "text-paragraph",
+}
+
 NAMES = dict(Verdict.choices)
 NAMES[Verdict.INTERNAL_ERROR] = "System error"  # Never the student's fault.
 
@@ -34,6 +42,7 @@ def _cell(number, hidden, verdict):
         "hidden": hidden,
         "verdict": verdict,
         "tone": TONES.get(verdict, "other") if ran else "none",
+        "icon": ICONS.get(verdict, "") if ran else "",
         "label": label,
     }
 

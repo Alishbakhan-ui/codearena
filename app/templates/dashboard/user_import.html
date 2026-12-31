@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Import students{% endblock %}
+
+{% block content %}
+  <div class="ca-page-head">
+    <div>
+      <h1 class="ca-page-title">Import students</h1>
+      <p class="ca-page-sub">Create many student accounts from a CSV file. You see a preview first; nothing is saved until you confirm.</p>
+    </div>
+    <div class="ca-page-actions">
+      <a class="btn btn-outline-secondary" href="{% url 'user_import_template' %}"><i class="bi bi-download" aria-hidden="true"></i>Download CSV template</a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card">
+        <div class="card-body p-4">
+          <form method="post" enctype="multipart/form-data" action="{% url 'user_import' %}" novalidate>
+            {% csrf_token %}
+            {% if upload_error %}<div class="alert alert-danger">{{ upload_error }}</div>{% endif %}
+            {% include "includes/form_fields.html" %}
+            <button type="submit" class="btn btn-primary"><i class="bi bi-eye" aria-hidden="true"></i>Preview</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>The file</h2></div>
+        <ul class="small text-muted ps-3 mb-0">
+          <li>A header row with the columns <code>name</code> and <code>email</code> (any order, any letter case). Other columns are ignored.</li>
+          <li>UTF-8 text, at most 1 MB and 500 students. In Excel, save as "CSV UTF-8".</li>
+          <li>New accounts are students. They get the welcome email with a link to set their password, like accounts you create by hand.</li>
+          <li>Emails that already have an account are skipped. Rows with an invalid email, an empty name or an email that appears twice in the file are reported and not imported.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+{% endblock %}

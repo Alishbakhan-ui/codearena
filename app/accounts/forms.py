@@ -18,7 +18,7 @@ class BootstrapFormMixin:
         """Call again after adding fields in __init__. Keeps any classes already set."""
         for field in self.fields.values():
             widget = field.widget
-            if isinstance(widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple)):
+            if isinstance(widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple, forms.RadioSelect)):
                 css_class = "form-check-input"
             elif isinstance(widget, forms.Select):
                 css_class = "form-select"

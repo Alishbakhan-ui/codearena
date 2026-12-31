@@ -3,19 +3,22 @@ from datetime import timedelta
 from django.contrib import messages
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.views.decorators.http import require_POST
 
 from accounts.emails import send_welcome_email
 from accounts.models import User
 from accounts.permissions import role_required
 from attempts.models import ExamAttempt
-from attempts.grading import attempt_result
+from attempts.services import attempt_marks
 from judge.constants import Verdict
 from judge.models import Submission
 from notifications.models import EmailLog
 from problems.models import Exam, Problem, TestCase
 
+from .admin_views import internal_errors_last_day
 from .forms import UserCreateForm, UserEditForm
 from .queue_status import get_queue_status
 
@@ -117,46 +120,106 @@ def teacher_home(request):
 
 
 # --- Student dashboard ----------------------------------------------------------
+# One "What to do now" card and one "Your tests" list (UI polish task).
+# A published test the student is ASSIGNED to shows before they join it, with
+# a "Join" button. Joining still needs the access code (and the password, if
+# any) through attempts/services.py join_exam(); the code is filled in only for
+# a test without a password, the same rule as the "test assigned" email.
+
+# Status of one row, in words (never colour alone).
+STATUS_WORDS = {
+    "not_joined": "Not joined",
+    "not_started": "Not started",
+    "running": "In progress",
+    "finished": "Finished",
+    "released": "Results released",
+    "missed": "Missed",
+}
+# Order of the "Your tests" list: what needs the student first.
+STATUS_ORDER = {"running": 0, "not_started": 1, "not_joined": 1, "finished": 2, "released": 2, "missed": 3}
+
+
+def _join_url(exam):
+    url = reverse("student_join")
+    if exam.has_password:
+        return url  # The code alone must not be enough: the student types code and password.
+    return f"{url}?{urlencode({'code': exam.access_code})}"
+
+
+def _attempt_item(attempt, now):
+    exam = attempt.exam
+    state = attempt.state(now)
+    test_url = reverse("student_test", args=[exam.pk])
+    item = {"exam": exam, "attempt": attempt, "open_now": False, "url": test_url}
+    if state == "running":
+        item.update(status="running", action="Continue test")
+    elif state in ("upcoming", "ready"):
+        item.update(status="not_started", open_now=state == "ready", action="Start" if state == "ready" else "View")
+    elif state == "finished":
+        if exam.results_released:
+            item["marks"], item["out_of"] = attempt_marks(attempt)
+            item.update(status="released", action="View results")
+        else:
+            item.update(status="finished", action="View")
+    else:
+        item.update(status="missed", action="View")
+    item["status_label"] = STATUS_WORDS[item["status"]]
+    return item
+
+
+def _assigned_item(exam, now):
+    return {
+        "exam": exam,
+        "attempt": None,
+        "status": "not_joined",
+        "status_label": STATUS_WORDS["not_joined"],
+        "open_now": exam.opens_at <= now,
+        "action": "Join",
+        "url": _join_url(exam),
+    }
+
+
+def _sort_key(item):
+    exam = item["exam"]
+    group = STATUS_ORDER[item["status"]]
+    if group == 0:
+        return (group, item["attempt"].deadline.timestamp())
+    if group == 1:
+        # Open now first (soonest to close), then the ones that open later (soonest first).
+        return (group, 0 if item["open_now"] else 1,
+                exam.closes_at.timestamp() if item["open_now"] else exam.opens_at.timestamp())
+    if group == 2:
+        attempt = item["attempt"]
+        ended = attempt.submitted_at or attempt.deadline
+        return (group, -ended.timestamp())
+    return (group, -exam.closes_at.timestamp())
+
 
 @role_required(User.Role.STUDENT)
 def student_home(request):
     now = timezone.now()
     attempts = list(ExamAttempt.objects.filter(student=request.user).select_related("exam"))
-    for attempt in attempts:
-        attempt.current_state = attempt.state(now)
-
-    # Joined, but not started yet (the test opens later, or it is open and waiting for "Start test").
-    upcoming = sorted(
-        (a for a in attempts if a.current_state in ("upcoming", "ready") and a.exam.is_published),
-        key=lambda a: a.exam.opens_at,
+    joined = {attempt.exam_id for attempt in attempts}
+    assigned = (
+        Exam.objects.filter(assigned_students=request.user, is_published=True, closes_at__gt=now)
+        .exclude(pk__in=joined)
+        .distinct()
     )
-    running = sorted((a for a in attempts if a.current_state == "running"), key=lambda a: a.deadline)
-    finished_all = sorted(
-        (a for a in attempts if a.current_state == "finished"),
-        key=lambda a: a.submitted_at or a.deadline,
-        reverse=True,
-    )
-    finished = finished_all[:5]
-    for attempt in finished:
-        if attempt.exam.results_released:
-            # Scores per problem, the total and the teacher's comment (attempts/grading.py).
-            attempt.result = attempt_result(attempt)
-            attempt.marks, attempt.out_of = attempt.result.total, attempt.result.out_of
-            attempt.feedback_count = Submission.objects.filter(
-                user_id=attempt.student_id, exam_id=attempt.exam_id
-            ).exclude(teacher_feedback="").count()
+    items = [_attempt_item(attempt, now) for attempt in attempts]
+    items += [_assigned_item(exam, now) for exam in assigned]
+    items.sort(key=_sort_key)
 
+    # "What to do now": the running test, else the next test to join or start
+    # (open now before later; only published tests), else nothing.
+    next_up = next(
+        (item for item in items
+         if item["status"] == "running"
+         or (item["status"] in ("not_started", "not_joined") and item["exam"].is_published)),
+        None,
+    )
     context = {
-        "upcoming": upcoming,
-        "active": running[0] if running else None,
-        "more_running": running[1:],
-        "finished": finished,
-        "stats": {
-            "joined": len(attempts),
-            "upcoming": len(upcoming),
-            "running": len(running),
-            "finished": len(finished_all),
-        },
+        "items": items,
+        "next_up": next_up,
         "server_now": now,
     }
     return render(request, "dashboard/student_home.html", context)
@@ -174,6 +237,7 @@ def manage_home(request):
         },
         "queue": get_queue_status(),
         "email_logs": EmailLog.objects.all()[:10],
+        "internal_errors_day": internal_errors_last_day(),
     }
     return render(request, "dashboard/manage_home.html", context)
 

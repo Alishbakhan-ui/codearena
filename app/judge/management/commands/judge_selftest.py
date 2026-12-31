@@ -94,7 +94,7 @@ class Command(BaseCommand):
             if not compiled.ok:
                 raise CommandError(f"{title}: compilation failed (CE).")
             for number in range(1, repeat + 1):
-                self._run_once(sandbox, f"{title}, run {number}", input_text, expected, limit)
+                self._run_once(sandbox, f"{title}, run {number}", input_text, expected, limit, memory)
 
     def _machine_load(self):
         """The Docker VM's load (the worker shares its kernel): a busy machine explains slow runs."""
@@ -124,12 +124,12 @@ class Command(BaseCommand):
             raise CommandError(f"Docker is not reachable (run this in the worker container): {error}") from error
         self.stdout.write(f"Docker ping: {int((time.monotonic() - started) * 1000)} ms (normally a few ms)")
 
-    def _run_once(self, sandbox, title, input_text, expected, limit):
+    def _run_once(self, sandbox, title, input_text, expected, limit, memory_mb=None):
         started = time.monotonic()
         outcome = sandbox.run(input_text)
         total_ms = int((time.monotonic() - started) * 1000)
 
-        verdict, rule = explain_verdict(outcome, limit)
+        verdict, rule = explain_verdict(outcome, limit, memory_mb)
         if verdict is None:
             actual = outcome.stdout.decode("utf-8", errors="replace")
             matches = actual.split() == expected.split() if expected else actual.strip() == ""
@@ -150,6 +150,9 @@ class Command(BaseCommand):
             self.stdout.write(
                 f"  diagnostics   : major page faults {_unknown(outcome.major_faults)} (many = memory pressure), "
                 f"involuntary context switches {_unknown(outcome.involuntary_switches)} (many = starved of CPU)"
+            )
+            self.stdout.write(
+                f"  peak memory   : {outcome.memory_kb} KB (0 = not reported: rebuild the runner images)"
             )
         self.stdout.write(f"shown time      : {outcome.time_ms} ms (cpu measured: {outcome.cpu_measured})")
         self.stdout.write(

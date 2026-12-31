@@ -1,0 +1,4 @@
+{% comment %}
+  A verdict in words for students ({% student_verdict %} in judge/templatetags/judge_ui.py).
+  The words carry the meaning; the colour only repeats it. The short code (WA, TLE, ...) is small next to it.
+{% endcomment %}<span class="ca-sv">{% if info %}<span class="ca-verdict ca-sv-word {{ info.css }}">{{ info.words }}</span><span class="ca-sv-code" aria-hidden="true">{{ info.code }}</span>{% elif unknown %}<span class="ca-verdict ca-v-other">{{ unknown }}</span>{% elif status == "queued" %}<span class="ca-verdict ca-sv-word ca-v-pending"><span class="spinner-border" aria-hidden="true"></span>Waiting for the judge</span>{% elif status == "running" %}<span class="ca-verdict ca-sv-word ca-v-pending"><span class="spinner-border" aria-hidden="true"></span>Being judged</span>{% else %}<span class="text-muted">–</span>{% endif %}</span>{% if show_hint %}<span class="ca-sv-hint">{{ info.hint }}</span>{% endif %}

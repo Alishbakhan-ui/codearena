@@ -177,6 +177,11 @@ class RunOutcome:
     sys_ms: int | None = None
     major_faults: int | None = None  # Pages read from disk: memory pressure.
     involuntary_switches: int | None = None  # Preempted: starved of CPU.
+    # Peak resident memory of the program in KB (from the timer's report,
+    # getrusage ru_maxrss). 0: not measured (no report, or an older runner
+    # image whose timer does not send it yet). Shown as "Memory" and used by
+    # the MLE rule in judging.py.
+    memory_kb: int = 0
     wall_ms: int = 0  # Worker side: container started -> end of stream (includes Docker delays).
     docker_start_ms: int = 0  # How long creating + starting the container took.
     report_note: str = ""  # Whether / why not the timer's report was found.
@@ -606,6 +611,7 @@ def _make_outcome(streams, state, report, facts):
         sys_ms=report.sys_ms if report else None,
         major_faults=report.major_faults if report else None,
         involuntary_switches=report.involuntary_switches if report else None,
+        memory_kb=report.memory_kb if report else 0,
         stderr_tail=bytes(streams.stderr_tail),
         **facts,
     )
@@ -791,15 +797,18 @@ class TimerReport:
     sys_ms: int | None = None
     major_faults: int | None = None
     involuntary_switches: int | None = None
+    memory_kb: int = 0  # Peak resident memory in KB; 0 if the timer did not send it (older image).
 
 
 # Written by runners/timer/codearena-timer.c as the LAST bytes of stderr:
 # "\nCODEARENA-TIMER <nonce> <cpu us> <wall us> <exit code> <wall_timeout>
-#  [<user us> <system us> <major faults> <involuntary switches>]\n"
-# All times in MICROseconds. The last four (diagnostics only) are optional.
+#  [<user us> <system us> <major faults> <involuntary switches> [<peak memory KB>]]\n"
+# All times in MICROseconds. The four diagnostics are optional (older
+# timers), and the peak memory (added last, at the very end so older lines
+# still match) is optional on top of them.
 _TIMER_REPORT = re.compile(
     rb"\nCODEARENA-TIMER ([0-9a-f]{32}) ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,3}) ([01])"
-    rb"(?: ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,15}))?\n\Z"
+    rb"(?: ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,15}) ([0-9]{1,15})(?: ([0-9]{1,15}))?)?\n\Z"
 )
 
 
@@ -839,6 +848,8 @@ def _find_timer_report(stderr_tail, nonce):
         sys_ms=int(match.group(7)) // 1000 if has_extra else None,
         major_faults=int(match.group(8)) if has_extra else None,
         involuntary_switches=int(match.group(9)) if has_extra else None,
+        # Field 10 (newest): peak memory in KB. Missing in an older runner image: 0, not an error.
+        memory_kb=int(match.group(10)) if match.group(10) is not None else 0,
     ), "found"
 
 

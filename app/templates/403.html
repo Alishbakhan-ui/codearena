@@ -1,10 +1,15 @@
 {% extends "base.html" %}
 
+{% comment %}
+  Shown for PermissionDenied (403). No technical details. A CSRF failure has
+  its own page: csrf_failure.html (core.views.csrf_failure).
+{% endcomment %}
+
 {% block title %}Access denied{% endblock %}
 {% block page_title %}Access denied{% endblock %}
 
 {% block content %}
-  <div class="card mx-auto" style="max-width: 32rem;">
+  <div class="card mx-auto ca-error-card">
     <div class="card-body text-center p-4">
       <span class="ca-auth-icon is-danger"><i class="bi bi-lock" aria-hidden="true"></i></span>
       <h1 class="h3">403 – Access denied</h1>

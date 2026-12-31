@@ -1,0 +1,16 @@
+{% autoescape off %}Hello {{ student.display_name }},
+
+We received your submission in the test "{{ exam.title }}".
+
+Problem: {{ problem.title }}
+Language: {{ language }}
+Received: {{ received }} (Pakistan time, Asia/Karachi)
+
+{{ result_later }}
+
+{{ link }}
+
+(You get at most one of these emails per problem every 10 minutes.)
+
+– The CodeArena team
+{% endautoescape %}

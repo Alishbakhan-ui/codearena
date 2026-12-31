@@ -19,6 +19,7 @@ import csv
 from collections import defaultdict
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -33,7 +34,7 @@ from problems.models import ExamProblem
 from problems.views import teacher_or_admin
 
 from .grading import attempt_result, exam_analytics, exam_results
-from .models import CodeDraft, ExamAttempt, ScoreOverride
+from .models import CodeDraft, ExamAttempt, ScoreOverride, TabSwitchEvent
 from .teacher_forms import AttemptCommentForm, FlagReviewForm, ScoreOverrideForm
 from .teacher_services import (
     TeacherActionRefused,
@@ -87,10 +88,25 @@ def _first_error(form):
     return "Check the form and try again."
 
 
+def _with_event_counts(attempts):
+    """
+    Integrity event counts per kind. Tab switches use tab_switch_count (the
+    number the flag rule uses); the other kinds are counted from the events.
+    """
+    return attempts.annotate(
+        paste_attempt_count=Count(
+            "tab_switches", filter=Q(tab_switches__event_type=TabSwitchEvent.EventType.PASTE_ATTEMPT)
+        ),
+        fullscreen_exit_count=Count(
+            "tab_switches", filter=Q(tab_switches__event_type=TabSwitchEvent.EventType.FULLSCREEN_EXIT)
+        ),
+    )
+
+
 def _result_rows(exam):
     """(problem entries, a row per attempt sorted by name, the AttemptResults) for the grid, CSV and analytics."""
     entries = list(exam.exam_problems.select_related("problem"))
-    attempts = list(exam.attempts.select_related("student"))
+    attempts = list(_with_event_counts(exam.attempts.select_related("student")))
     results = exam_results(exam, attempts, entries)
     now = timezone.now()
     rows = []
@@ -171,15 +187,15 @@ def exam_results_csv(request, pk):
         ["Name", "Email"]
         + [_csv_safe(f"{index}. {entry.problem.title} (/{entry.problem.marks})")
            for index, entry in enumerate(entries, 1)]
-        + ["Total", "Tab switches", "Flagged"]
+        + ["Total", "Tab switches", "Paste attempts", "Fullscreen exits", "Flagged"]
     )
     for row in rows:
         result = row["result"]
         writer.writerow(
             [_csv_safe(row["student"].display_name), _csv_safe(row["student"].email)]
             + [_score(problem.final) for problem in result.problems]
-            + [_score(result.total), row["attempt"].tab_switch_count,
-               "yes" if row["attempt"].flagged_for_review else "no"]
+            + [_score(result.total), row["attempt"].tab_switch_count, row["attempt"].paste_attempt_count,
+               row["attempt"].fullscreen_exit_count, "yes" if row["attempt"].flagged_for_review else "no"]
         )
     return response
 
@@ -299,6 +315,13 @@ def exam_attempt_detail(request, pk, attempt_pk):
         "result": result,
         "sections": sections,
         "tab_switches": attempt.tab_switches.all(),
+        "event_counts": {
+            "tab_switch": attempt.tab_switch_count,
+            "paste_attempt": attempt.tab_switches.filter(
+                event_type=TabSwitchEvent.EventType.PASTE_ATTEMPT).count(),
+            "fullscreen_exit": attempt.tab_switches.filter(
+                event_type=TabSwitchEvent.EventType.FULLSCREEN_EXIT).count(),
+        },
         "comment_form": AttemptCommentForm(initial={"comment": attempt.teacher_comment}),
         "flag_form": FlagReviewForm(initial={"note": attempt.flag_note}),
     }

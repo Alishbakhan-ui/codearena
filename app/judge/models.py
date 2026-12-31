@@ -46,6 +46,8 @@ class Submission(models.Model):
     ai_score = models.FloatField(null=True, blank=True)  # Set by the AI judge (later task).
     final_score = models.FloatField(null=True, blank=True)  # Test + AI score (later task).
     flagged_for_review = models.BooleanField(default=False)
+    # Made by the auto-submit when the test time ran out (attempts/autosubmit.py), not by a click.
+    auto_submitted = models.BooleanField(default=False)
     # The teacher's feedback on this submission. Students see it only after results are released.
     teacher_feedback = models.TextField(blank=True)
     feedback_updated_at = models.DateTimeField(null=True, blank=True)

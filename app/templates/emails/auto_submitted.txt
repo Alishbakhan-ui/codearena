@@ -1,0 +1,14 @@
+{% autoescape off %}Hello {{ student.display_name }},
+
+The time for the test "{{ exam.title }}" ran out, so your last saved code was submitted automatically:
+
+{% for item in items %}- {{ item.problem.title }} ({{ item.language }}), received {{ item.received }}
+{% endfor %}
+Times are Pakistan time (Asia/Karachi).
+
+{{ result_later }}
+
+{{ link }}
+
+– The CodeArena team
+{% endautoescape %}

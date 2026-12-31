@@ -19,37 +19,56 @@
       <h1 class="ca-page-title">{% if submission.kind == "run" %}Run{% else %}Submission{% endif %} <span class="ca-num">#{{ submission.pk }}</span></h1>
       <div class="small text-muted mt-2">
         {{ submission.problem.title }} · {{ submission.get_language_display }} ·
-        <span class="ca-num">{{ submission.created_at|date:"Y-m-d H:i:s" }}</span>
+        <span class="ca-num">{{ submission.created_at|ca_datetime:"seconds" }}</span>
+        {% if submission.auto_submitted %}{% include "judge/includes/auto_tag.html" %}{% endif %}
       </div>
     </div>
   </div>
 
-  {# ---------- Summary (no marks: they are shown only after results are released) ---------- #}
-  <div class="ca-stats">
-    <div class="ca-stat">
-      <div class="ca-stat-num is-text">
-        {% if not submission.is_done %}<span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>{% endif %}
-        {% if internal_error %}System error{% else %}{{ submission.get_status_display }}{% endif %}
+  {% comment %}
+    Summary (no marks: they are shown only after results are released).
+    feedback_level (attempts/results.py) decides how much of a Submit the student sees during the test.
+    Below "full" the view does not even send the per-test rows.
+  {% endcomment %}
+  {% if feedback_level == "submitted" and not internal_error %}
+    <section class="ca-section">
+      <div class="ca-result-summary">
+        {% if submission.is_done %}
+          <span class="ca-pstatus is-submitted fs-6"><i class="bi bi-send-check" aria-hidden="true"></i>Submitted</span>
+        {% else %}
+          {% student_verdict "" status=submission.status %}
+        {% endif %}
+        <p class="mb-0 mt-2">Your result will be visible when your teacher releases the results.</p>
       </div>
-      <div class="ca-stat-label">Status</div>
-    </div>
-    <div class="ca-stat">
-      <div class="ca-stat-num is-text">
-        {% include "judge/includes/verdict_badge.html" with verdict=submission.verdict verdict_status=submission.status student_view=True %}
+    </section>
+  {% else %}
+    <section class="ca-section">
+      <div class="ca-result-summary">
+        <div class="ca-result-verdict">
+          {% student_verdict submission.verdict status=submission.status problem=submission.problem hint=True %}
+        </div>
+        {% if submission.is_done and not internal_error %}
+          <p class="mb-0 mt-2">Passed <span class="ca-num fw-semibold">{{ submission.passed_count }}</span> of <span class="ca-num">{{ submission.total_count }}</span> tests.</p>
+        {% endif %}
       </div>
-      <div class="ca-stat-label">Verdict{% if submission.verdict and not internal_error %}: {{ submission.get_verdict_display }}{% endif %}</div>
-    </div>
-    <div class="ca-stat">
-      <div class="ca-stat-num">{{ submission.max_time_ms }}<small> ms</small></div>
-      <div class="ca-stat-label">Max time, limit <span class="ca-num">{{ submission.problem.time_limit_ms }}</span> ms</div>
-    </div>
-  </div>
+      {% if feedback_level == "full" %}
+        <dl class="ca-facts mt-3 mb-0">
+          <div><dt>Longest time</dt><dd><span class="ca-num">{{ submission.max_time_ms }} ms</span> <span class="small text-muted">(limit <span class="ca-num">{{ submission.problem.time_limit_ms }}</span> ms)</span></dd></div>
+          <div><dt>Most memory</dt><dd><span class="ca-num">{{ submission.max_memory_kb|memory }}</span> <span class="small text-muted">(limit <span class="ca-num">{{ submission.problem.memory_limit_mb }}</span> MB)</span></dd></div>
+        </dl>
+      {% else %}
+        <p class="small text-muted mt-3 mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> During this test you see the verdict and how many tests passed. The result of every test is shown when your teacher releases the results.</p>
+      {% endif %}
+    </section>
 
-  {# One square per test case. Built from the student rows: hidden ones carry only number and verdict. #}
-  <section class="ca-section">
-    <div class="ca-section-head"><h2>Test cases passed</h2></div>
-    {% result_strip rows passed=submission.passed_count total=submission.total_count %}
-  </section>
+    {% if feedback_level == "full" %}
+      {# One square per test case. Built from the student rows: hidden ones carry only number and verdict. #}
+      <section class="ca-section">
+        <div class="ca-section-head"><h2>Test cases passed</h2></div>
+        {% result_strip rows passed=submission.passed_count total=submission.total_count %}
+      </section>
+    {% endif %}
+  {% endif %}
 
   {# The teacher's feedback: only after results are released and the attempt is over (see attempts/views.py). #}
   {% if show_feedback %}
@@ -66,7 +85,7 @@
     </div>
   {% endif %}
 
-  {% if submission.compile_output %}
+  {% if submission.compile_output and feedback_level != "submitted" %}
     <section class="ca-section">
       <div class="ca-section-head"><h2>Compiler output</h2></div>
       <pre class="ca-code">{{ submission.compile_output }}</pre>
@@ -80,11 +99,11 @@
       <div class="table-responsive ca-table-wrap">
         <table class="table ca-table ca-fixed-table align-top">
           <colgroup>
-            <col style="width: 8rem"><col style="width: 7.5rem"><col style="width: 5rem">
+            <col style="width: 8rem"><col style="width: 11rem"><col style="width: 6.5rem">
             <col><col><col><col>
           </colgroup>
           <thead>
-            <tr><th>Test</th><th>Verdict</th><th>Time</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
+            <tr><th>Test</th><th>Result</th><th>Time / memory</th><th>Input</th><th>Expected output</th><th>Your output</th><th>Errors (stderr)</th></tr>
           </thead>
           <tbody>
             {% for row in rows %}
@@ -99,11 +118,15 @@
                 </td>
                 <td>
                   {% if row.custom and not row.verdict %}<span class="small text-muted">Ran</span>
-                  {% else %}{% include "judge/includes/verdict_badge.html" with verdict=row.verdict verdict_status=None student_view=True %}{% endif %}
+                  {% else %}{% student_verdict row.verdict %}{% endif %}
                 </td>
-                <td class="ca-num ca-nowrap">{{ row.time_ms }} ms</td>
+                <td class="ca-nowrap">
+                  <div class="ca-num">{{ row.time_ms }} ms</div>
+                  {# Hidden rows carry no memory value (attempts/results.py): only number, verdict and time. #}
+                  {% if not row.hidden %}<div class="ca-num ca-mem" title="Peak memory">{{ row.memory_kb|memory }}</div>{% endif %}
+                </td>
                 {% if row.hidden %}
-                  <td colspan="4"><span class="small text-muted"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden test case: only the verdict and time are shown.</span></td>
+                  <td colspan="4"><span class="small text-muted"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden test case: only the result and time are shown.</span></td>
                 {% else %}
                   <td>{% include "judge/includes/clip.html" with text=row.input error=False %}</td>
                   <td>{% if row.custom %}<span class="small text-muted">–</span>{% else %}{% include "judge/includes/clip.html" with text=row.expected error=False %}{% endif %}</td>

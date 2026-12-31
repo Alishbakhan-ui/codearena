@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% comment %}
+  Shown by Django for every 404 when DEBUG is False. No technical details:
+  the requested path and the exception are not printed.
+{% endcomment %}
+
+{% block title %}Page not found{% endblock %}
+{% block page_title %}Page not found{% endblock %}
+
+{% block content %}
+  <div class="card mx-auto ca-error-card">
+    <div class="card-body text-center p-4">
+      <span class="ca-auth-icon is-warning"><i class="bi bi-signpost-split" aria-hidden="true"></i></span>
+      <h1 class="h3">404 – Page not found</h1>
+      <p class="text-muted">This page does not exist, or it is not available to your account. Check the address, or go back to your dashboard.</p>
+      <a class="btn btn-primary" href="{% url 'home' %}"><i class="bi bi-house" aria-hidden="true"></i>Go to my dashboard</a>
+    </div>
+  </div>
+{% endblock %}

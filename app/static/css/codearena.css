@@ -53,6 +53,14 @@
   --ca-code-border: #1A1A1A;
   --ca-code-border-w: 2px;
 
+  /* Program text boxes (per-test input / expected / output / stderr, .ca-out):
+     light in light mode, dark in dark mode. Code listings and the editor stay dark. */
+  --ca-out-bg: #F4F2EC;
+  --ca-out-text: #1A1A1A;
+  --ca-out-border: #D6D1C4;
+  --ca-out-error: #B42318;
+  --ca-out-faint: #6F6F6F;
+
   /* Verdict and status colours (text on solid fills is always white). */
   --ca-green: #1E7F45;
   --ca-green-fg: #1E7F45;
@@ -61,6 +69,7 @@
   --ca-darkred: #7A1C1C;
   --ca-darkred-border: #7A1C1C;
   --ca-amber-fg: #9A6200;
+  --ca-amber-soft: #FFF1D6;         /* light amber fill of TLE / MLE / OLE test squares */
   --ca-blue-fg: #1D5FD1;
   --ca-grey: #5F6368;
 
@@ -142,6 +151,12 @@
   --ca-code-border: #2C3038;
   --ca-code-border-w: 1px;
 
+  --ca-out-bg: #0E0F12;
+  --ca-out-text: #E6E3DC;
+  --ca-out-border: #2C3038;
+  --ca-out-error: #FF9C94;
+  --ca-out-faint: #6C7079;
+
   --ca-green: #1E7F45;
   --ca-green-fg: #5CC98A;
   --ca-red: #C62828;
@@ -149,6 +164,7 @@
   --ca-darkred: #8B1E1E;
   --ca-darkred-border: #B54444;
   --ca-amber-fg: #F2B23A;
+  --ca-amber-soft: rgba(242, 178, 58, 0.22);
   --ca-blue-fg: #6EA8FE;
   --ca-grey: #5F6368;
 
@@ -1280,13 +1296,15 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   -moz-tab-size: 4;
 }
 
-/* Small dark output box inside tables. Wraps, never widens the table. */
+/* Small output box inside tables (program text). Light with a thin border in
+   light mode, dark in dark mode (--ca-out-*). Wraps, never widens the table. */
 .ca-out {
   margin: 0;
   padding: 0.4rem 0.55rem;
   min-height: 1.9rem;
-  background-color: var(--ca-code-bg);
-  color: var(--ca-code-text);
+  background-color: var(--ca-out-bg);
+  color: var(--ca-out-text);
+  border: 1px solid var(--ca-out-border);
   border-radius: var(--ca-radius-sm);
   font-family: var(--ca-mono);
   font-size: 0.75rem;
@@ -1296,8 +1314,8 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   tab-size: 4;
   -moz-tab-size: 4;
 }
-.ca-out.is-error { color: var(--ca-code-error); }
-.ca-out.is-empty { color: var(--ca-code-faint); font-style: italic; }
+.ca-out.is-error { color: var(--ca-out-error); }
+.ca-out.is-empty { color: var(--ca-out-faint); font-style: italic; }
 
 /* Cut text with a "Show all" toggle. */
 .ca-clip details { margin-top: 0.3rem; }
@@ -1538,12 +1556,26 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
   border: 1.5px solid transparent;
   border-radius: 3px;
   line-height: 1;
+  position: relative;
 }
 .ca-strip-cell i { font-size: 8px; line-height: 1; }
 .ca-s-ac    { background-color: var(--ca-green); border-color: var(--ca-green); color: var(--ca-on-solid); }
 .ca-s-fail  { background-color: var(--ca-red); border-color: var(--ca-red); color: var(--ca-on-solid); }
 .ca-s-ce    { background-color: var(--ca-darkred); border-color: var(--ca-darkred-border); color: var(--ca-on-solid); }
-.ca-s-limit { background-color: transparent; border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
+/* TLE / MLE / OLE: amber border, light amber fill and an icon (clock / cpu / text). */
+.ca-s-limit { background-color: var(--ca-amber-soft); border-color: var(--ca-amber-fg); color: var(--ca-amber-fg); }
+.ca-s-limit i { font-size: 9px; font-weight: 700; }
+/* A hidden limit square: the lock moves to the corner, the verdict icon stays in the middle. */
+.ca-strip-cell .ca-strip-lock {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  padding: 1px;
+  font-size: 6px;
+  border-radius: 50%;
+  background-color: var(--ca-surface);
+  color: var(--ca-muted);
+}
 .ca-s-ie    { background-color: var(--ca-grey); border-color: var(--ca-grey); color: var(--ca-on-solid); }
 .ca-s-none,
 .ca-s-other { background-color: var(--ca-track); border-color: var(--ca-muted-line); color: var(--ca-muted); }
@@ -1551,6 +1583,7 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-strip-count { font-family: var(--ca-mono); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 .ca-strip-sm .ca-strip-cell { width: 12px; height: 12px; border-width: 1px; border-radius: 2px; }
 .ca-strip-sm .ca-strip-cell i { font-size: 6px; }
+.ca-strip-sm .ca-strip-cell .ca-strip-lock { top: -4px; right: -4px; font-size: 5px; }
 .ca-strip-sm .ca-strip { gap: 2px; }
 .ca-strip-sm .ca-strip-count { font-size: 0.75rem; color: var(--ca-muted); }
 
@@ -1741,3 +1774,327 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 
 /* The student's own row in the standings. */
 .ca-table tr.ca-row-self > * { background: var(--ca-accent-soft); }
+
+/* ==========================================================================
+   Task 5C-1: peak memory next to the time, the Run rate-limit note, error pages
+   ========================================================================== */
+
+/* Peak memory under the time in result tables (monospace via .ca-num). */
+.ca-mem { font-size: 0.75rem; color: var(--ca-muted); }
+
+/* "Too many runs. Try again in N seconds." next to the Run / Submit buttons. */
+.ca-rate-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ca-amber-fg);
+  background-color: var(--ca-amber-soft);
+  border: 1px solid var(--ca-amber-fg);
+  border-radius: var(--ca-radius-sm);
+}
+
+/* 403 / 404 / expired page (the standalone 500 page has its own inline styles). */
+.ca-error-card { max-width: 32rem; }
+
+/* ==========================================================================
+   Task 5C-2: CodeMirror editor, fullscreen bar, integrity notice
+   ========================================================================== */
+
+/* CodeMirror (static/js/editor.js) in the workbench: fills the editor area
+   like the textarea did. Without CodeMirror the textarea rules above apply. */
+.ca-bench-editor > .CodeMirror { flex: 1 1 auto; height: 26rem; }
+.ca-bench-editor > .CodeMirror-focused { outline: 2px solid var(--ca-focus); outline-offset: -2px; }
+@media (min-width: 1200px) {
+  .ca-split .ca-bench-editor > .CodeMirror { flex: 1 1 0; height: auto; min-height: 0; }
+}
+.ca-cm.is-readonly { opacity: 0.85; }
+.ca-cm.is-readonly .CodeMirror-cursors { display: none; }
+
+/* The "codearena" theme: dark in both colour modes, like every code box. */
+.cm-s-codearena.CodeMirror {
+  background-color: var(--ca-code-bg);
+  color: var(--ca-code-text);
+  font-family: var(--ca-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  font-feature-settings: "zero" 1;
+}
+.cm-s-codearena .CodeMirror-lines { padding: 0.75rem 0; }
+.cm-s-codearena pre.CodeMirror-line,
+.cm-s-codearena pre.CodeMirror-line-like { padding: 0 1rem 0 0.6rem; }
+.cm-s-codearena .CodeMirror-gutters { background-color: var(--ca-code-bg); border-right: 1px solid #262A31; }
+.cm-s-codearena .CodeMirror-linenumber { min-width: 2rem; padding: 0 0.5rem 0 0.75rem; color: #6C7079; }
+.cm-s-codearena .CodeMirror-cursor { border-left: 2px solid var(--ca-accent); }
+.cm-s-codearena div.CodeMirror-selected { background-color: rgba(242, 107, 29, 0.2); }
+.cm-s-codearena.CodeMirror-focused div.CodeMirror-selected { background-color: rgba(242, 107, 29, 0.32); }
+.cm-s-codearena .CodeMirror-line::selection,
+.cm-s-codearena .CodeMirror-line > span::selection,
+.cm-s-codearena .CodeMirror-line > span > span::selection { background-color: rgba(242, 107, 29, 0.32); }
+.cm-s-codearena .CodeMirror-matchingbracket {
+  color: #FFFFFF !important;
+  background-color: rgba(242, 107, 29, 0.25);
+  outline: 1px solid var(--ca-accent);
+}
+.cm-s-codearena .CodeMirror-nonmatchingbracket { color: var(--ca-code-error) !important; }
+.cm-s-codearena .cm-keyword { color: #FF9E64; }
+.cm-s-codearena .cm-def { color: #82C4FF; }
+.cm-s-codearena .cm-variable { color: var(--ca-code-text); }
+.cm-s-codearena .cm-variable-2 { color: #D2C6FF; }
+.cm-s-codearena .cm-variable-3,
+.cm-s-codearena .cm-type,
+.cm-s-codearena .cm-builtin { color: #6FD3C1; }
+.cm-s-codearena .cm-property { color: #9CC9FF; }
+.cm-s-codearena .cm-string,
+.cm-s-codearena .cm-string-2 { color: #A8D98A; }
+.cm-s-codearena .cm-number,
+.cm-s-codearena .cm-atom { color: #F2C66D; }
+.cm-s-codearena .cm-comment { color: #868C97; font-style: italic; }
+.cm-s-codearena .cm-meta { color: #C9A2FF; }
+.cm-s-codearena .cm-operator { color: #C9CDD4; }
+.cm-s-codearena .cm-error { color: var(--ca-code-error); }
+
+/* "You left fullscreen" bar: floats at the bottom until closed (student.js). */
+.ca-fs-bar {
+  position: fixed;
+  bottom: var(--ca-s2);
+  left: 50%;
+  z-index: 1030;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+  background-color: var(--ca-surface);
+  color: var(--ca-text);
+  border: var(--ca-outline-w) solid var(--ca-outline);
+  border-radius: var(--ca-radius);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+.ca-fs-bar[hidden] { display: none; }
+.ca-fs-bar > .bi { color: var(--ca-amber-fg); font-size: 1.05rem; }
+.ca-fs-text { min-width: 0; }
+
+/* The integrity notice the student accepts before starting a test. */
+.ca-notice {
+  padding: 0.75rem 1rem;
+  background-color: var(--ca-amber-soft);
+  border: 1.5px solid var(--ca-amber-fg);
+  border-radius: var(--ca-radius);
+}
+.ca-notice-text { display: flex; gap: 0.5rem; margin: 0 0 0.5rem; font-size: 0.9rem; font-weight: 600; }
+.ca-notice-text > .bi { color: var(--ca-amber-fg); }
+
+
+/* ==========================================================================
+   Admin tools (Admin task)
+   ========================================================================== */
+.ca-attention-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.5rem 0 1.5rem;
+  font-weight: 600;
+  color: var(--bs-danger-text-emphasis);
+}
+.ca-attention-line a { color: inherit; }
+details > summary { cursor: pointer; }
+details .ca-code { max-height: 16rem; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+
+
+/* ==========================================================================
+   22. UI polish (student redesign, toggles, folded sections). Same tokens as
+   above, so light and dark mode follow automatically. Words always carry the
+   meaning; colour and icons only repeat it.
+   ========================================================================== */
+
+/* A list of checkboxes or radio buttons (includes/field.html): one per line. */
+.ca-choice-group { min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
+.ca-choice-group > legend {
+  float: none;
+  width: auto;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.ca-choice-list { display: flex; flex-direction: column; gap: 0.4rem; }
+.ca-choice-list .form-check { margin: 0; min-height: 1.5rem; }
+.ca-choice-list .form-check-label { overflow-wrap: anywhere; }
+
+/* "Advanced settings" on the problem form: folded, opened by the server on errors. */
+.ca-advanced > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.85rem 1rem;
+  list-style: none;
+  cursor: pointer;
+  background-color: var(--ca-surface);
+  border: var(--ca-outline-w) solid var(--ca-outline);
+  border-radius: var(--ca-radius);
+}
+.ca-advanced > summary::-webkit-details-marker { display: none; }
+.ca-advanced > summary::before {
+  content: "\25B8";
+  align-self: center;
+  font-size: 0.8em;
+  transition: transform 0.15s ease;
+}
+.ca-advanced[open] > summary::before { transform: rotate(90deg); }
+.ca-advanced[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ca-advanced > summary:hover { background-color: var(--ca-hover); }
+.ca-advanced > summary:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; }
+.ca-advanced-title { font-size: 1.0625rem; font-weight: 700; }
+.ca-advanced-hint { font-size: 0.875rem; color: var(--ca-muted); }
+.ca-advanced-body {
+  padding: var(--ca-s2);
+  border: var(--ca-outline-w) solid var(--ca-outline);
+  border-top: 0;
+  border-radius: 0 0 var(--ca-radius) var(--ca-radius);
+  background-color: var(--ca-surface);
+}
+.ca-advanced-group {
+  margin: var(--ca-s3) 0 var(--ca-s2);
+  padding-bottom: 0.35rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  border-bottom: 1px solid var(--ca-line);
+}
+.ca-advanced-group:first-child { margin-top: 0; }
+
+/* On/off switch (includes/toggle_form.html): one button, role="switch", state in words. */
+.ca-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--ca-radius-sm);
+  background: none;
+  color: var(--ca-text);
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.ca-toggle:hover { background-color: var(--ca-hover); }
+.ca-toggle:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; }
+.ca-toggle-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 1.5rem;
+  border: 2px solid var(--ca-control-border);
+  border-radius: 999px;
+  background-color: var(--ca-track);
+}
+.ca-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background-color: var(--ca-muted);
+  transition: transform 0.15s ease;
+}
+.ca-toggle.is-on .ca-toggle-track { background-color: var(--ca-accent); border-color: var(--ca-accent); }
+.ca-toggle.is-on .ca-toggle-thumb { transform: translateX(1.25rem); background-color: var(--ca-on-accent); }
+.ca-toggle-text { min-width: 1.75rem; text-align: left; }
+@media (prefers-reduced-motion: reduce) {
+  .ca-toggle-thumb, .ca-advanced > summary::before, .ca-fold > summary::before { transition: none; }
+}
+
+/* Student dashboard: "What to do now" (the one dark highlight card) and "Your tests". */
+.ca-now .ca-hl-body { padding: 1.25rem 1.5rem 1.5rem; }
+.ca-now-test { margin: 0.5rem 0 0.35rem; font-size: 1.375rem; font-weight: 800; letter-spacing: -0.01em; color: var(--ca-text); overflow-wrap: anywhere; }
+.ca-now-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1.25rem; margin: 0 0 0.5rem; font-size: 0.9375rem; color: var(--ca-text); }
+.ca-now-state { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.ca-now-state i { color: var(--ca-accent); }
+.ca-now-help { max-width: 42rem; margin: 0 0 1rem; font-size: 0.875rem; color: var(--ca-muted); }
+
+.ca-tests > li { flex-wrap: wrap; }
+.ca-tests-main { flex: 1 1 16rem; }
+.ca-tests-status { flex: 0 0 auto; }
+.ca-tests-score { flex: 0 0 5.5rem; text-align: right; white-space: nowrap; }
+.ca-tests-score:empty { display: none; }
+.ca-tests-action { flex: 0 0 auto; }
+@media (max-width: 575.98px) {
+  .ca-tests-score { flex-basis: auto; text-align: left; }
+}
+
+/* Test page: one status line at the top. */
+.ca-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0.75rem 0 0.25rem; font-size: 1.0625rem; }
+.ca-status-word { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.ca-status-word i { color: var(--ca-muted); }
+.ca-status-word.is-running i, .ca-status-word.is-open i { color: var(--ca-accent); }
+.ca-status-word.is-done i { color: var(--ca-green-fg); }
+
+/* A quiet note (e.g. what students see during the test). */
+.ca-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--ca-line);
+  border-radius: var(--ca-radius);
+  background-color: var(--ca-surface-2);
+  font-size: 0.875rem;
+}
+.ca-note > i { color: var(--ca-blue-fg); margin-top: 0.1rem; }
+
+/* Problem status in words (test page). */
+.ca-pstatus { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 600; color: var(--ca-muted); white-space: nowrap; }
+.ca-pstatus.is-solved { color: var(--ca-green-fg); }
+.ca-pstatus.is-tried { color: var(--ca-amber-fg); }
+.ca-pstatus.is-submitted, .ca-pstatus.is-judging { color: var(--ca-blue-fg); }
+.ca-pstatus .spinner-border-sm { width: 0.85rem; height: 0.85rem; border-width: 0.15em; }
+
+/* Student verdicts in words (judge/includes/student_verdict.html, student.js). */
+.ca-sv { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; vertical-align: middle; }
+.ca-verdict.ca-sv-word { font-family: var(--ca-sans); font-size: 0.8125rem; letter-spacing: 0; }
+.ca-sv-code { font-family: var(--ca-mono); font-size: 0.6875rem; font-weight: 600; color: var(--ca-muted); }
+.ca-sv-hint { display: block; margin-top: 0.4rem; font-size: 0.875rem; color: var(--ca-text); }
+.ca-result-verdict .ca-verdict.ca-sv-word { padding: 0.35rem 0.7rem; font-size: 0.9375rem; }
+.ca-result-verdict .ca-sv-hint { font-size: 0.9375rem; }
+
+/* Solve page: examples folded under the statement, jump links, hint, sticky bar. */
+.ca-fold { margin: 1.5rem 0 var(--ca-s3); }
+.ca-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--ca-radius-sm);
+}
+.ca-fold > summary::-webkit-details-marker { display: none; }
+.ca-fold > summary::before { content: "\25B8"; font-size: 0.8em; transition: transform 0.15s ease; }
+.ca-fold[open] > summary::before { transform: rotate(90deg); }
+.ca-fold > summary:focus-visible { outline: 2px solid var(--ca-focus); outline-offset: 2px; }
+.ca-fold-summary .ca-prose-heading { display: inline; margin: 0; }
+.ca-jump { display: inline-flex; align-items: center; gap: 0.4rem; margin-bottom: var(--ca-s2); font-size: 0.875rem; font-weight: 600; }
+.ca-bar-back { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.ca-bench-hint { flex: 1 0 100%; margin: 0; font-size: 0.75rem; color: var(--ca-muted); }
+
+@media (max-width: 1199.98px) {
+  /* The bar stays at the top of the screen while you scroll through the editor and the results. */
+  .ca-split .ca-bench { overflow: visible; }
+  .ca-split .ca-bench-bar {
+    position: sticky;
+    top: var(--ca-topbar-h);
+    z-index: 6;
+    background-color: var(--ca-surface);
+    border-radius: var(--ca-radius) var(--ca-radius) 0 0;
+  }
+  .ca-split .ca-bench-dock { border-radius: 0 0 var(--ca-radius) var(--ca-radius); }
+  #ca-code, #ca-problem-pane { scroll-margin-top: calc(var(--ca-topbar-h) + var(--ca-s1)); }
+}

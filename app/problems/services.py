@@ -31,6 +31,10 @@ def run_reference_check(problem):
         return "Add a reference solution first."
     if not problem.test_cases.exists():
         return "Add test cases first."
+    from core.platform import is_language_enabled, language_disabled_message
+
+    if not is_language_enabled(problem.reference_solution.language):
+        return language_disabled_message(problem.reference_solution.language)
 
     # Imported here because judge.tasks imports problems.models (avoids a circular import).
     from judge.tasks import run_reference_check_task
