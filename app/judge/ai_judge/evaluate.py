@@ -27,11 +27,19 @@ TIMEOUT_SECONDS = 60
 
 
 def _post(url, headers, body):
+    # Some providers (Groq's firewall, for one) refuse Python's default "Python-urllib" User-Agent with a 403.
     request = urllib.request.Request(
-        url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers}
+        url,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "User-Agent": "CodeArena-evaluate/1.0", **headers},
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        return json.loads(response.read())
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        # Show what the provider said (never the request, which holds the key).
+        detail = error.read().decode("utf-8", errors="replace")[:300]
+        raise ValueError(f"HTTP {error.code}: {detail}") from error
 
 
 def call_llm(system, user, provider, api_key, model):

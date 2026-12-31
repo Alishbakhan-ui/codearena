@@ -156,3 +156,22 @@ class TestEvaluateScript:
     def test_unknown_provider(self):
         with pytest.raises(ValueError):
             evaluate.call_llm("s", "u", "nope", "key", "model")
+
+
+class TestHttpHelper:
+    def test_sends_a_user_agent_and_reports_the_provider_message(self, monkeypatch):
+        import io
+        import urllib.error
+
+        seen = {}
+
+        def fake_urlopen(request, timeout=0):
+            seen["agent"] = request.get_header("User-agent")
+            raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(b'{"error":"model not allowed"}'))
+
+        monkeypatch.setattr(evaluate.urllib.request, "urlopen", fake_urlopen)
+        with pytest.raises(ValueError) as caught:
+            evaluate._post("https://example.test", {"Authorization": "Bearer SECRET"}, {})
+        assert seen["agent"] == "CodeArena-evaluate/1.0"
+        assert "403" in str(caught.value) and "model not allowed" in str(caught.value)
+        assert "SECRET" not in str(caught.value)
