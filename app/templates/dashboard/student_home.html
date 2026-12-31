@@ -10,131 +10,106 @@
       <p class="ca-today">{% now "l j F Y" %}</p>
     </div>
     <div class="ca-page-actions">
-      <a class="btn btn-primary" href="{% url 'student_join' %}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join a test</a>
+      <a class="btn btn-outline-secondary" href="{% url 'student_join' %}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join with a code</a>
     </div>
   </div>
 
-  {# ---------- Stats strip ---------- #}
-  <div class="ca-stats">
-    <div class="ca-stat">
-      <div class="ca-stat-num">{{ stats.running }}</div>
-      <div class="ca-stat-label">In progress</div>
-    </div>
-    <div class="ca-stat">
-      <div class="ca-stat-num">{{ stats.upcoming }}</div>
-      <div class="ca-stat-label">Upcoming</div>
-    </div>
-    <div class="ca-stat">
-      <div class="ca-stat-num">{{ stats.finished }}</div>
-      <div class="ca-stat-label">Finished</div>
-    </div>
-    <div class="ca-stat">
-      <div class="ca-stat-num">{{ stats.joined }}</div>
-      <div class="ca-stat-label"><a href="{% url 'student_tests' %}">Tests joined</a></div>
-    </div>
-  </div>
-
-  <div class="row g-5">
-    <div class="col-lg-8">
-      <section class="ca-section">
-        <div class="ca-section-head"><h2>Upcoming tests</h2></div>
-        {% if upcoming %}
-          <ul class="ca-list">
-            {% for attempt in upcoming %}
-              <li>
-                <div class="ca-min-0">
-                  <a class="fw-semibold" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
-                  <div class="small text-muted">
-                    {% if attempt.current_state == "ready" %}
-                      Open now · start before <span class="ca-num">{{ attempt.exam.closes_at|date:"Y-m-d H:i" }}</span>
-                    {% else %}
-                      Starts <span class="ca-num">{{ attempt.exam.opens_at|date:"Y-m-d H:i" }}</span> · {{ attempt.exam.duration_minutes }} min
-                    {% endif %}
-                  </div>
-                </div>
-                {% if attempt.current_state == "ready" %}
-                  <a class="btn btn-sm btn-primary" href="{% url 'student_test' attempt.exam_id %}">Start<span class="visually-hidden"> {{ attempt.exam.title }}</span></a>
-                {% else %}
-                  {% include "student/includes/attempt_state.html" with state=attempt.current_state %}
-                {% endif %}
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          {% url 'student_join' as join_url %}
-          {% include "includes/empty_state.html" with icon="calendar-event" text="No upcoming tests." action_url=join_url action_label="Join a test" action_icon="box-arrow-in-right" %}
-        {% endif %}
-      </section>
-
-      <section class="ca-section">
-        <div class="ca-section-head"><h2>Recent results</h2></div>
-        {% if finished %}
-          <ul class="ca-list">
-            {% for attempt in finished %}
-              <li>
-                <div class="ca-min-0">
-                  <a class="fw-semibold" href="{% url 'student_test' attempt.exam_id %}">{{ attempt.exam.title }}</a>
-                  <div class="small text-muted">Ended <span class="ca-num">{{ attempt.submitted_at|default:attempt.deadline|date:"Y-m-d H:i" }}</span></div>
-                  {% if attempt.result %}
-                    <div class="small text-muted mt-1">
-                      {% for problem in attempt.result.problems %}<span class="ca-nowrap">{{ forloop.counter }}. {{ problem.problem.title|truncatechars:24 }}: <span class="ca-num">{{ problem.final|floatformat:"-2" }}/{{ problem.marks }}</span></span>{% if not forloop.last %} · {% endif %}{% endfor %}
-                    </div>
-                    {% if attempt.teacher_comment %}
-                      <div class="ca-feedback ca-feedback-sm mt-2">{{ attempt.teacher_comment|truncatechars:200|linebreaksbr }}</div>
-                    {% endif %}
-                    {% if attempt.feedback_count %}
-                      <a class="small" href="{% url 'student_test' attempt.exam_id %}"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ attempt.feedback_count }} comment{{ attempt.feedback_count|pluralize }} on your code</a>
-                    {% endif %}
-                  {% endif %}
-                </div>
-                <div class="text-end">{% include "student/includes/result_cell.html" %}</div>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          {% include "includes/empty_state.html" with icon="bar-chart" text="No results yet." %}
-        {% endif %}
-      </section>
-    </div>
-
-    <div class="col-lg-4">
-      <div class="ca-highlight" data-bs-theme="dark">
-        <div class="ca-hl-body">
-          {% if active %}
-            <h2 class="ca-hl-title"><i class="bi bi-play-circle" aria-hidden="true"></i>Active test</h2>
-            <p class="ca-hl-sub mb-2">{{ active.exam.title }}</p>
-            <div class="mb-3">{% include "student/includes/countdown.html" with until=active.deadline reload=True %}</div>
-            <a class="btn btn-primary" href="{% url 'student_test' active.exam_id %}"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i>Open test</a>
-            {% if more_running %}
-              <ul class="ca-hl-list mt-3">
-                {% for attempt in more_running %}
-                  <li>
-                    <span class="ca-hl-item-title">{{ attempt.exam.title }}</span>
-                    <a class="ca-fix-link" href="{% url 'student_test' attempt.exam_id %}">Open<span class="visually-hidden"> {{ attempt.exam.title }}</span></a>
-                  </li>
-                {% endfor %}
-              </ul>
+  {# ---------- What to do now: the ONE most important thing (dashboard/views.py student_home) ---------- #}
+  <section class="ca-highlight ca-now mb-5" data-bs-theme="dark" aria-labelledby="ca-now-title">
+    <div class="ca-hl-body">
+      <h2 class="ca-hl-title" id="ca-now-title"><i class="bi bi-signpost-split" aria-hidden="true"></i>What to do now</h2>
+      {% if next_up %}
+        {% with exam=next_up.exam %}
+          <p class="ca-now-test">{{ exam.title }}</p>
+          {% if next_up.status == "running" %}
+            <p class="ca-now-line">
+              <span class="ca-now-state"><i class="bi bi-play-circle" aria-hidden="true"></i>In progress</span>
+              <span>Time left: {% include "student/includes/countdown.html" with until=next_up.attempt.deadline reload=True %}</span>
+            </p>
+            <a class="btn btn-primary" href="{{ next_up.url }}"><i class="bi bi-arrow-right-circle" aria-hidden="true"></i>Continue test</a>
+          {% elif next_up.open_now %}
+            <p class="ca-now-line">
+              <span class="ca-now-state"><i class="bi bi-broadcast" aria-hidden="true"></i>Open now</span>
+              <span>Closes <span class="ca-num">{{ exam.closes_at|ca_datetime }}</span> · {{ exam.duration_minutes }} minutes</span>
+            </p>
+            {% if next_up.status == "not_joined" %}
+              <p class="ca-now-help">Your teacher assigned this test to you. Join it{% if exam.has_password %} with the access code and password from your teacher{% endif %}, then press Start test when you are ready.</p>
+              <a class="btn btn-primary" href="{{ next_up.url }}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join<span class="visually-hidden"> {{ exam.title }}</span></a>
+            {% else %}
+              <p class="ca-now-help">Your timer starts only when you press Start test.</p>
+              <a class="btn btn-primary" href="{{ next_up.url }}"><i class="bi bi-play-fill" aria-hidden="true"></i>Start<span class="visually-hidden"> {{ exam.title }}</span></a>
             {% endif %}
           {% else %}
-            <h2 class="ca-hl-title"><i class="bi bi-hourglass-split" aria-hidden="true"></i>Next test</h2>
-            {% if upcoming %}
-              {% with soonest=upcoming.0 %}
-                <p class="ca-hl-sub mb-2">{{ soonest.exam.title }}</p>
-                {% if soonest.current_state == "ready" %}
-                  <p class="small mb-3">Open now. Your timer starts when you press Start test.</p>
-                  <a class="btn btn-primary" href="{% url 'student_test' soonest.exam_id %}">Go to the test</a>
-                {% else %}
-                  {% include "student/includes/countdown.html" with until=soonest.exam.opens_at reload=True ended_text="Opening…" %}
-                {% endif %}
-              {% endwith %}
+            <p class="ca-now-line">
+              <span class="ca-now-state"><i class="bi bi-calendar-event" aria-hidden="true"></i>Opens <span class="ca-num">{{ exam.opens_at|ca_datetime }}</span></span>
+              <span>Closes <span class="ca-num">{{ exam.closes_at|ca_datetime }}</span> · {{ exam.duration_minutes }} minutes</span>
+            </p>
+            {% if next_up.status == "not_joined" %}
+              <p class="ca-now-help">Your teacher assigned this test to you. You can join it now{% if exam.has_password %} with the access code and password from your teacher{% endif %} and start it when it opens.</p>
+              <a class="btn btn-primary" href="{{ next_up.url }}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Join<span class="visually-hidden"> {{ exam.title }}</span></a>
             {% else %}
-              <p class="ca-hl-sub mb-0">Your next test will appear here.</p>
+              <p class="ca-now-help">You joined this test. Come back when it opens: <span class="ca-nowrap">opens in {% include "student/includes/countdown.html" with until=exam.opens_at reload=True ended_text="Opening…" %}</span></p>
+              <a class="btn btn-outline-secondary" href="{{ next_up.url }}">View test<span class="visually-hidden"> {{ exam.title }}</span></a>
             {% endif %}
           {% endif %}
-        </div>
-      </div>
+        {% endwith %}
+      {% else %}
+        <p class="ca-now-test">No tests right now.</p>
+        <p class="ca-now-help mb-0">When your teacher assigns you a test, it shows here. Got an access code? <a href="{% url 'student_join' %}">Join a test</a>.</p>
+      {% endif %}
     </div>
-  </div>
+  </section>
+
+  {# ---------- Your tests: every joined test, plus assigned tests not joined yet ---------- #}
+  <section class="ca-section">
+    <div class="ca-section-head"><h2>Your tests</h2>{% if items %}<span class="ca-section-sub">{{ items|length }} test{{ items|length|pluralize }}</span>{% endif %}</div>
+    {% if items %}
+      <ul class="ca-list ca-tests">
+        {% for item in items %}
+          {% with exam=item.exam %}
+            <li>
+              <div class="ca-tests-main ca-min-0">
+                <a class="fw-semibold" href="{{ item.url }}">{{ exam.title }}</a>
+                <div class="small text-muted">
+                  {% if item.status == "running" %}
+                    Ends <span class="ca-num">{{ item.attempt.deadline|ca_datetime }}</span>
+                  {% elif item.status == "finished" or item.status == "released" %}
+                    Ended <span class="ca-num">{{ item.attempt.submitted_at|default:item.attempt.deadline|ca_datetime }}</span>
+                  {% elif item.status == "missed" %}
+                    Closed <span class="ca-num">{{ exam.closes_at|ca_datetime }}</span>
+                  {% elif item.open_now %}
+                    Open now · closes <span class="ca-num">{{ exam.closes_at|ca_datetime }}</span>
+                  {% else %}
+                    Opens <span class="ca-num">{{ exam.opens_at|ca_datetime }}</span> · closes <span class="ca-num">{{ exam.closes_at|ca_datetime }}</span>
+                  {% endif %}
+                  · {{ exam.duration_minutes }} min
+                </div>
+              </div>
+              <div class="ca-tests-status">
+                {% if item.status == "running" %}<span class="ca-badge ca-badge-accent"><i class="bi bi-play-circle" aria-hidden="true"></i>{{ item.status_label }}</span>
+                {% elif item.status == "not_joined" %}<span class="ca-badge ca-badge-warn"><i class="bi bi-person-plus" aria-hidden="true"></i>{{ item.status_label }}</span>
+                {% elif item.status == "not_started" %}<span class="ca-badge ca-badge-info"><i class="bi bi-calendar-event" aria-hidden="true"></i>{{ item.status_label }}</span>
+                {% elif item.status == "released" %}<span class="ca-badge ca-badge-success"><i class="bi bi-trophy" aria-hidden="true"></i>{{ item.status_label }}</span>
+                {% elif item.status == "finished" %}<span class="ca-badge ca-badge-muted"><i class="bi bi-check2-circle" aria-hidden="true"></i>{{ item.status_label }}</span>
+                {% else %}<span class="ca-badge ca-badge-muted"><i class="bi bi-x-circle" aria-hidden="true"></i>{{ item.status_label }}</span>{% endif %}
+              </div>
+              <div class="ca-tests-score">
+                {% if item.status == "released" %}
+                  <span class="visually-hidden">Score: </span><span class="ca-num fw-semibold">{{ item.marks|floatformat:"-2" }}</span><span class="small text-muted"> / {{ item.out_of }}</span>
+                {% endif %}
+              </div>
+              <div class="ca-tests-action">
+                <a class="btn btn-sm {% if item.status == 'running' or item.status == 'not_joined' or item.open_now %}btn-primary{% else %}btn-outline-secondary{% endif %}" href="{{ item.url }}">{{ item.action }}<span class="visually-hidden"> {{ exam.title }}</span></a>
+              </div>
+            </li>
+          {% endwith %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      {% url 'student_join' as join_url %}
+      {% include "includes/empty_state.html" with icon="clipboard" text="No tests yet. Tests your teacher assigns to you appear here." action_url=join_url action_label="Join a test" action_icon="box-arrow-in-right" %}
+    {% endif %}
+  </section>
 {% endblock %}
 
 {% block scripts %}<script src="{% static 'js/student.js' %}"></script>{% endblock %}

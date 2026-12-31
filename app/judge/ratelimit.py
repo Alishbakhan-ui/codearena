@@ -3,8 +3,10 @@ Rate limit for "Run" (public tests + custom input), stored in the Redis cache
 the same way as the login lockout (accounts/lockout.py): cache.add() creates
 a counter with a timeout, cache.incr() counts atomically.
 
-At most settings.RUN_RATE_LIMIT_PER_MINUTE runs per user per minute and
-settings.RUN_RATE_LIMIT_PER_HOUR per hour (defaults 10 and 30). Submit is not
+At most N runs per user per minute and M per hour. N and M come from the
+admin's platform settings (/manage/settings/), or from
+settings.RUN_RATE_LIMIT_PER_MINUTE / _PER_HOUR (.env, defaults 10 and 30)
+until those are saved (core.platform.run_rate_limits). Submit is not
 limited here: it has the per-problem submission limit of the test.
 
 The windows are fixed clock windows (this minute, this hour), so the time to
@@ -15,18 +17,17 @@ Run again and again while refused does not use up the hourly allowance.
 import math
 import time
 
-from django.conf import settings
 from django.core.cache import cache
+
+from core.platform import run_rate_limits
 
 MINUTE = 60
 HOUR = 60 * 60
 
 
 def _limits():
-    return [
-        (MINUTE, int(getattr(settings, "RUN_RATE_LIMIT_PER_MINUTE", 10))),
-        (HOUR, int(getattr(settings, "RUN_RATE_LIMIT_PER_HOUR", 30))),
-    ]
+    per_minute, per_hour = run_rate_limits()
+    return [(MINUTE, int(per_minute)), (HOUR, int(per_hour))]
 
 
 def _count(key, timeout):

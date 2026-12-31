@@ -11,9 +11,9 @@
         {% include "student/includes/attempt_state.html" %}
         {% include "problems/includes/flag_badge.html" %}
         <span class="small text-muted">
-          Joined <span class="ca-num">{{ attempt.joined_at|date:"Y-m-d H:i" }}</span>
-          {% if attempt.started_at %} · started <span class="ca-num">{{ attempt.started_at|date:"Y-m-d H:i" }}</span>{% endif %}
-          {% if attempt.submitted_at %} · finished early <span class="ca-num">{{ attempt.submitted_at|date:"Y-m-d H:i" }}</span>{% endif %}
+          Joined <span class="ca-num">{{ attempt.joined_at|ca_datetime }}</span>
+          {% if attempt.started_at %} · started <span class="ca-num">{{ attempt.started_at|ca_datetime }}</span>{% endif %}
+          {% if attempt.submitted_at %} · finished early <span class="ca-num">{{ attempt.submitted_at|ca_datetime }}</span>{% endif %}
         </span>
       </div>
     </div>
@@ -78,7 +78,7 @@
                             <span class="text-muted">–</span>
                           {% endif %}
                         </td>
-                        <td class="ca-num small ca-nowrap">{{ submission.created_at|date:"H:i:s" }}</td>
+                        <td class="ca-num small ca-nowrap">{{ submission.created_at|ca_time:"seconds" }}</td>
                       </tr>
                     {% endfor %}
                   </tbody>
@@ -91,7 +91,7 @@
             <h3 class="h6 mt-4 mb-2">Unsubmitted drafts <span class="small text-muted fw-normal">read-only, the latest autosave per language</span></h3>
             {% for draft in section.drafts %}
               <div class="mb-3">
-                <div class="small text-muted mb-1">{{ draft.get_language_display }} · saved <span class="ca-num">{{ draft.updated_at|date:"Y-m-d H:i:s" }}</span></div>
+                <div class="small text-muted mb-1">{{ draft.get_language_display }} · saved <span class="ca-num">{{ draft.updated_at|ca_datetime:"seconds" }}</span></div>
                 <pre class="ca-code ca-code-sm">{{ draft.code|default:"(empty)" }}</pre>
               </div>
             {% empty %}
@@ -119,7 +119,7 @@
         {% if attempt.flag_decision %}
           <p class="small mb-2">
             {{ attempt.get_flag_decision_display }} by {% if attempt.flag_reviewed_by %}{{ attempt.flag_reviewed_by.display_name }}{% else %}(deleted user){% endif %}
-            · <span class="ca-num">{{ attempt.flag_reviewed_at|date:"Y-m-d H:i" }}</span>
+            · <span class="ca-num">{{ attempt.flag_reviewed_at|ca_datetime }}</span>
           </p>
           {% if attempt.flag_note %}<div class="ca-feedback mb-3">{{ attempt.flag_note }}</div>{% endif %}
         {% endif %}
@@ -149,7 +149,7 @@
           <ul class="ca-list">
             {% for event in tab_switches %}
               <li>
-                <span class="ca-num">{{ event.created_at|date:"Y-m-d H:i:s" }}</span>
+                <span class="ca-num">{{ event.created_at|ca_datetime:"seconds" }}</span>
                 <span class="small">
                   <span class="ca-badge ca-badge-sm {% if event.event_type == 'tab_switch' %}ca-badge-muted{% elif event.event_type == 'paste_attempt' %}ca-badge-info{% else %}ca-badge-ink{% endif %}">{{ event.get_event_type_display }}</span>
                   {% if event.event_type == "tab_switch" and event.kind %}<span class="text-muted ms-1">{{ event.get_kind_display }}</span>{% endif %}

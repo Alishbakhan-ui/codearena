@@ -4,6 +4,7 @@ import logging
 from django.contrib.auth import get_user_model
 from django.db import transaction
 
+from core.platform import is_language_enabled, language_disabled_message
 from problems.constants import Language
 
 from .models import Submission
@@ -36,6 +37,9 @@ def create_submission(user, problem, language, code, kind, custom_input="", exam
     """
     if language not in Language.values:
         raise SubmissionRefused("Unknown language.")
+    # The admin can turn languages off (/manage/settings/): no Run, Submit or Try code in them.
+    if not is_language_enabled(language):
+        raise SubmissionRefused(language_disabled_message(language))
     if kind not in Submission.Kind.values:
         raise SubmissionRefused("Unknown submission type.")
 

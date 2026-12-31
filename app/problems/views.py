@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from accounts.permissions import role_required
+from core.platform import problem_form_defaults
 
 from judge.forms import TryCodeForm
 from judge.models import Submission
@@ -76,7 +77,8 @@ def problem_list(request):
 
 @teacher_or_admin
 def problem_create(request):
-    form = ProblemForm(request.POST or None)
+    # A new problem starts with the admin's default limits (/manage/settings/).
+    form = ProblemForm(request.POST or None, initial=problem_form_defaults())
     if request.method == "POST" and form.is_valid():
         problem = form.save(commit=False)
         problem.created_by = request.user

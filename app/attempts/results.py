@@ -9,15 +9,64 @@ those four values only, so nothing else can slip through.
 
 A test case counts as public only if it still exists, is public now, and was
 public when it was judged. Everything else is treated as hidden.
+
+DURING THE TEST (Exam.during_test_feedback, UI polish task): until results are
+released AND the student's attempt is over, a Submit shows
+    full       everything above (as before)
+    verdict    the verdict and "passed X of Y", no per-test rows, no times
+    submitted  only "Submitted": no verdict, no counts, no compiler output
+feedback_level() decides; the page and the JSON both use it. Run results
+(public examples and the student's own input) are always shown in full.
+Teachers use other views and always see everything.
 """
 from django.urls import reverse
 
 from judge.constants import Verdict
+from problems.models import Exam
+
+from .models import ExamAttempt
 
 # Text sent in JSON is cut to this length (the page shows the first 200 characters).
 JSON_TEXT_LIMIT = 10_000
 
 SYSTEM_ERROR_MESSAGE = "System error, not your fault, please submit again."
+RESULT_LATER_MESSAGE = "Submitted. Your result will be visible when your teacher releases the results."
+
+FEEDBACK_FULL = Exam.DuringTestFeedback.FULL
+FEEDBACK_VERDICT = Exam.DuringTestFeedback.VERDICT
+FEEDBACK_SUBMITTED = Exam.DuringTestFeedback.SUBMITTED
+
+
+def attempt_feedback_level(attempt, now=None):
+    """How much of a Submit this attempt's student sees right now: "full", "verdict" or "submitted"."""
+    exam = attempt.exam
+    level = exam.during_test_feedback or FEEDBACK_FULL
+    if level not in (FEEDBACK_VERDICT, FEEDBACK_SUBMITTED):
+        return FEEDBACK_FULL
+    if exam.results_released and attempt.state(now) == "finished":
+        return FEEDBACK_FULL
+    return level
+
+
+def feedback_level(submission, attempt=None):
+    """
+    feedback level of one of the student's own submissions. Runs, and
+    submissions outside a test, are always "full". attempt: the student's
+    attempt at the submission's test, if the caller already has it.
+    """
+    if submission.kind != submission.Kind.SUBMIT or not submission.exam_id:
+        return FEEDBACK_FULL
+    if attempt is None:
+        attempt = (
+            ExamAttempt.objects.select_related("exam")
+            .filter(student_id=submission.user_id, exam_id=submission.exam_id)
+            .first()
+        )
+    if attempt is None:
+        # No attempt (should not happen for a test Submit): use the test's setting as it is.
+        level = submission.exam.during_test_feedback
+        return level if level in (FEEDBACK_VERDICT, FEEDBACK_SUBMITTED) else FEEDBACK_FULL
+    return attempt_feedback_level(attempt)
 
 
 def student_result_rows(submission):
@@ -77,8 +126,41 @@ def is_internal_error(submission):
     return submission.status == submission.Status.INTERNAL_ERROR or submission.verdict == Verdict.INTERNAL_ERROR
 
 
-def submission_status_data(submission):
-    """The JSON for the results panel. No score: marks are shown only after results are released."""
+def submission_status_data(submission, level=None):
+    """
+    The JSON for the results panel. No score: marks are shown only after results are released.
+    level: feedback_level(submission) (worked out here if not given). Below "full",
+    the fields the student may not see are left out or emptied ON THE SERVER.
+    """
+    if level is None:
+        level = feedback_level(submission)
+    data = _full_status_data(submission)
+    data["visibility"] = str(level)
+    if level == FEEDBACK_VERDICT:
+        # The verdict and "passed X of Y" only: no per-test rows, no times or memory.
+        data.update({"results": [], "max_time_ms": None, "max_memory_kb": None})
+    elif level == FEEDBACK_SUBMITTED:
+        # Only "Submitted". A system error is still shown: it is not a verdict on the
+        # student's code, and it tells them to submit again (it does not count).
+        internal_error = data["internal_error"]
+        data.update({
+            "status": data["status"] if internal_error or not submission.is_done else submission.Status.FINISHED,
+            "status_display": data["status_display"] if internal_error or not submission.is_done else "Submitted",
+            "verdict": Verdict.INTERNAL_ERROR if internal_error else "",
+            "verdict_display": "",
+            "message": SYSTEM_ERROR_MESSAGE if internal_error else RESULT_LATER_MESSAGE,
+            "passed": None,
+            "total": None,
+            "max_time_ms": None,
+            "max_memory_kb": None,
+            "compile_output": "",
+            "compile_output_length": 0,
+            "results": [],
+        })
+    return data
+
+
+def _full_status_data(submission):
     results = []
     for row in student_result_rows(submission):
         item = {key: row[key] for key in ("number", "custom", "hidden", "verdict", "time_ms")}

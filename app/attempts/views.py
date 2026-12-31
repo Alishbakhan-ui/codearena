@@ -24,6 +24,9 @@ from accounts.models import User
 from accounts.permissions import role_required
 from judge.models import Submission
 from judge.services import RunRateLimited, SubmissionRefused
+from judge.student_words import verdict_words_for_problem
+from core.platform import is_language_enabled
+from core.timefmt import format_datetime
 from problems.constants import LANGUAGES
 from problems.models import ExamProblem
 
@@ -31,7 +34,15 @@ from .autosubmit import FinalSubmitRefused, final_submit
 from .forms import DraftForm, JoinForm, StudentCodeForm
 from .grading import attempt_result, exam_results, standings
 from .models import ExamAttempt, TabSwitchEvent
-from .results import is_internal_error, student_result_rows, submission_status_data
+from .results import (
+    FEEDBACK_FULL,
+    FEEDBACK_SUBMITTED,
+    attempt_feedback_level,
+    feedback_level,
+    is_internal_error,
+    student_result_rows,
+    submission_status_data,
+)
 from .services import (
     AttemptClosed,
     InvalidEventType,
@@ -84,7 +95,10 @@ def _timer_context(attempt):
 
 @student_only
 def join(request):
-    form = JoinForm(request.POST or None)
+    # ?code=... only fills in the box (the dashboard's "Join" link for an assigned
+    # test without a password). Joining still goes through join_exam() and all its checks.
+    initial = {"access_code": request.GET.get("code", "")[:20]}
+    form = JoinForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             attempt, created = join_exam(
@@ -98,11 +112,11 @@ def join(request):
             if not created:
                 messages.info(request, f'You already joined "{exam.title}".')
             elif state == "upcoming":
-                opens = timezone.localtime(exam.opens_at).strftime("%d %b %Y, %H:%M")
+                opens = format_datetime(exam.opens_at)
                 messages.success(
                     request,
                     f'You joined "{exam.title}". It has not started yet: it opens on {opens}. '
-                    "It is listed under Upcoming tests on your dashboard.",
+                    "It is listed under Your tests on your dashboard.",
                 )
             else:
                 messages.success(request, f'You joined "{exam.title}". Press Start test when you are ready.')
@@ -136,7 +150,11 @@ def test_page(request, exam_pk):
     context = {"attempt": attempt, "exam": exam, **_timer_context(attempt)}
 
     if attempt.started_at is not None:
-        best = best_submissions(attempt)
+        # "full", "verdict" or "submitted" (attempts/results.py): with "submitted"
+        # the page must not tell Solved from Tried, so no verdict reaches it.
+        level = attempt_feedback_level(attempt)
+        context["feedback_level"] = level
+        best = best_submissions(attempt) if level != FEEDBACK_SUBMITTED else {}
         in_progress = set(
             Submission.objects.filter(
                 user=request.user, exam=exam, status__in=[Submission.Status.QUEUED, Submission.Status.RUNNING]
@@ -144,19 +162,34 @@ def test_page(request, exam_pk):
         )
         rows = []
         for entry in exam.exam_problems.select_related("problem"):
-            rows.append({
+            row = {
                 "entry": entry,
                 "problem": entry.problem,
                 "best": best.get(entry.problem_id),
                 "judging": entry.problem_id in in_progress,
                 "used": submissions_used(attempt, entry.problem),
-            })
+            }
+            row["status"] = _problem_status(row, level)
+            rows.append(row)
         context["rows"] = rows
+        context["solved_count"] = sum(1 for row in rows if row["status"] == "solved")
         if context["state"] == "finished" and exam.results_released:
             context.update(_released_results(attempt, rows))
     else:
         context["problem_count"] = exam.exam_problems.count()
     return render(request, "student/test.html", context)
+
+
+def _problem_status(row, level):
+    """One word for a problem row: solved / tried / submitted / judging / not_started."""
+    if row["judging"]:
+        return "judging"
+    if level == FEEDBACK_SUBMITTED:
+        return "submitted" if row["used"] else "not_started"
+    best = row["best"]
+    if best is None:
+        return "not_started"
+    return "solved" if best.verdict == "AC" else "tried"
 
 
 def _released_results(attempt, rows):
@@ -246,7 +279,10 @@ def _editor_data(attempt, problem):
     starters = {starter.language: starter.code for starter in problem.starter_codes.all()}
     drafts = {draft.language: draft for draft in attempt.code_drafts.filter(problem=problem)}
     languages = []
-    for code in attempt.exam.allowed_languages:
+    # Languages the admin turned off are not offered (the server refuses them too).
+    # If all of the test's languages are off, they stay listed so the page still works.
+    offered = [code for code in attempt.exam.allowed_languages if is_language_enabled(code)]
+    for code in offered or attempt.exam.allowed_languages:
         if code not in names:
             continue
         draft = drafts.get(code)
@@ -290,6 +326,8 @@ def solve(request, exam_pk, problem_pk):
         "used": submissions_used(attempt, problem),
         "latest_submission": latest,
         "entries": exam.exam_problems.select_related("problem"),
+        # Verdicts in words for the results panel (static/js/student.js), same table as the pages.
+        "verdict_words": verdict_words_for_problem(problem),
         **_timer_context(attempt),
     }
     return render(request, "student/solve.html", context)
@@ -388,9 +426,13 @@ def submission_status(request, pk):
 @student_only
 def submission_page(request, pk):
     submission = _own_submission(request, pk)
+    # Below "full" (the test's "During the test" setting), the per-test rows are
+    # not even built for the page: the template cannot show what it does not get.
+    level = feedback_level(submission)
     context = {
         "submission": submission,
-        "rows": student_result_rows(submission),
+        "feedback_level": level,
+        "rows": student_result_rows(submission) if level == FEEDBACK_FULL else [],
         "internal_error": is_internal_error(submission),
     }
     # The teacher's feedback, only once results are released and the attempt is over.

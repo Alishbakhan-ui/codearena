@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from attempts.notices import notify_assigned, schedule_reminder
+from core.platform import ai_feedback_default, exam_form_defaults
 
 from .forms import ExamForm
 from .models import Exam
@@ -40,9 +41,11 @@ def exam_list(request):
 
 @teacher_or_admin
 def exam_create(request):
-    form = ExamForm(request.POST or None)
+    # A new test starts with the admin's defaults (/manage/settings/).
+    form = ExamForm(request.POST or None, initial=exam_form_defaults())
     if request.method == "POST" and form.is_valid():
         form.instance.created_by = request.user
+        form.instance.show_ai_feedback = ai_feedback_default()
         with transaction.atomic():  # The test, its problems and students are saved together, or not at all.
             exam = form.save()
         messages.success(request, f'Created the test "{exam.title}".')
@@ -59,14 +62,16 @@ def exam_edit(request, pk):
     exam = get_own_exam(request, pk)
     title = f"Edit test: {exam.title}"
     old_opens_at = exam.opens_at
+    old_student_ids = set(exam.assigned_students.values_list("pk", flat=True))
     form = ExamForm(request.POST or None, instance=exam)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             exam = form.save()
-        # A published test: email students who were just added (each student only
+        # A published test: email ONLY the students this edit added (each student only
         # ever once), and schedule a new reminder if the opening time moved.
         # Never raises; a failed email does not stop the save.
-        emailed = notify_assigned(exam)
+        added = exam.assigned_students.exclude(pk__in=old_student_ids).values_list("pk", flat=True)
+        emailed = notify_assigned(exam, students=list(added))
         if exam.is_published and exam.opens_at != old_opens_at:
             schedule_reminder(exam)
         messages.success(request, "Test saved." + _assigned_message(emailed))

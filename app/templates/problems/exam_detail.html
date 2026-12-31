@@ -62,11 +62,12 @@
       <section class="ca-section">
         <div class="ca-section-head"><h2>Settings</h2></div>
         <dl class="ca-facts">
-          <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|date:"Y-m-d H:i" }}</dd></div>
-          <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|date:"Y-m-d H:i" }}</dd></div>
+          <div><dt>Opens</dt><dd class="ca-num">{{ exam.opens_at|ca_datetime }}</dd></div>
+          <div><dt>Closes</dt><dd class="ca-num">{{ exam.closes_at|ca_datetime }}</dd></div>
           <div><dt>Duration</dt><dd>{{ exam.duration_minutes }} minutes</dd></div>
           <div><dt>Languages</dt><dd>{{ exam.get_allowed_languages_display|join:", " }}</dd></div>
           <div><dt>Submission limit per problem</dt><dd class="ca-num">{{ exam.max_submissions_per_problem }}</dd></div>
+          <div><dt>During the test, students see</dt><dd>{{ exam.get_during_test_feedback_display }}</dd></div>
           <div><dt>Scoring</dt><dd>{{ exam.get_scoring_mode_display }}</dd></div>
           <div><dt>Counted</dt><dd>{{ exam.get_counted_submission_display }}</dd></div>
           <div><dt>Penalty per wrong attempt</dt><dd class="ca-num">{{ exam.wrong_attempt_penalty }}%</dd></div>

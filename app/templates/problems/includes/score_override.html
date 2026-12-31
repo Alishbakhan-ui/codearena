@@ -28,7 +28,7 @@
   <div class="ca-feedback mb-3">
     <div class="small text-muted mb-1">
       Set by {% if pr.override.teacher %}{{ pr.override.teacher.display_name }}{% else %}(deleted user){% endif %}
-      · <span class="ca-num">{{ pr.override.created_at|date:"Y-m-d H:i" }}</span>
+      · <span class="ca-num">{{ pr.override.created_at|ca_datetime }}</span>
     </div>
     {{ pr.override.reason|linebreaksbr }}
   </div>
@@ -58,11 +58,11 @@
         <li>
           <div class="ca-min-0">
             <span class="ca-num fw-semibold">{{ item.original_score|floatformat:"-2" }} → {{ item.new_score|floatformat:"-2" }}</span>
-            <span class="small text-muted">· {% if item.teacher %}{{ item.teacher.display_name }}{% else %}(deleted user){% endif %} · <span class="ca-num">{{ item.created_at|date:"Y-m-d H:i" }}</span></span>
+            <span class="small text-muted">· {% if item.teacher %}{{ item.teacher.display_name }}{% else %}(deleted user){% endif %} · <span class="ca-num">{{ item.created_at|ca_datetime }}</span></span>
             <div class="small">{{ item.reason }}</div>
           </div>
           {% if item.removed_at %}
-            <span class="ca-badge ca-badge-muted ca-badge-sm" title="Removed {{ item.removed_at|date:'Y-m-d H:i' }}{% if item.removed_by %} by {{ item.removed_by.display_name }}{% endif %}">Removed</span>
+            <span class="ca-badge ca-badge-muted ca-badge-sm" title="Removed {{ item.removed_at|ca_datetime }}{% if item.removed_by %} by {{ item.removed_by.display_name }}{% endif %}">Removed</span>
           {% elif item.pk == pr.override.pk %}
             <span class="ca-badge ca-badge-warn ca-badge-sm">Counts</span>
           {% else %}

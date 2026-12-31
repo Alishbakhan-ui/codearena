@@ -219,11 +219,16 @@ def locmem_cache(settings):
     settings.RUN_RATE_LIMIT_PER_HOUR = 30
     from django.core.cache import cache
 
+    from core.platform import clear_platform_settings_cache
+
     cache.clear()
+    clear_platform_settings_cache()  # No settings row cached by an earlier test.
     yield cache
     cache.clear()
+    clear_platform_settings_cache()
 
 
+@pytest.mark.django_db  # The limits come from PlatformSettings (core.platform.run_rate_limits).
 class TestRunRateLimit:
     def test_ten_allowed_the_eleventh_refused(self, locmem_cache):
         from judge.ratelimit import take_run_slot
