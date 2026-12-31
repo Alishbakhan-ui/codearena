@@ -29,6 +29,10 @@ class AuditLog(models.Model):
         SETTINGS_CHANGED = "settings_changed", "Platform settings changed"
         REJUDGE_ADMIN = "rejudge_admin", "Rejudge (admin)"
         REQUEUE_STUCK_ADMIN = "requeue_stuck_admin", "Requeue stuck submissions (admin)"
+        # AI judge (Task 6, judge/ai_review.py and judge/ai_testcases.py).
+        AI_REVIEW_RERUN_ONE = "ai_review_rerun_one", "AI review re-run (one submission)"
+        AI_REVIEW_RERUN_PROBLEM = "ai_review_rerun_problem", "AI review re-run (all submissions of a problem)"
+        AI_TEST_CASES_ADDED = "ai_test_cases_added", "AI test cases added"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_entries"
@@ -77,7 +81,7 @@ class PlatformSettings(models.Model):
     default_max_submissions = models.PositiveIntegerField(
         default=10, validators=[MinValueValidator(1), MaxValueValidator(100)]
     )
-    # Only stored and shown for now; the AI judge comes in Task 6 (core.platform.is_ai_judge_enabled).
+    # The admin's switch for the AI judge (Task 6, judge/ai_review.py via core.platform.is_ai_judge_enabled).
     ai_judge_enabled = models.BooleanField(default=False)
     ai_feedback_to_students_default = models.BooleanField(default=False)
     # Run rate limit (judge/ratelimit.py). 0 switches that window off, like in .env.

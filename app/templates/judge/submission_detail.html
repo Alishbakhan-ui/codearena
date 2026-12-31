@@ -60,6 +60,12 @@
         <div class="ca-stat-label">Test score: {% if submission.kind == "run" %}runs are not scored{% else %}not scored yet{% endif %}</div>
       {% endif %}
     </div>
+    {% if manage_exam and submission.final_score is not None %}
+      <div class="ca-stat">
+        <div class="ca-stat-num">{{ submission.final_score|floatformat:"-2" }}<small> / {{ submission.problem.marks }}</small></div>
+        <div class="ca-stat-label">Final score{% if submission.ai_score is not None %} (tests {{ submission.problem.test_weight_percent }}% + AI {{ submission.problem.ai_weight_percent }}%){% else %} (AI review not available){% endif %}</div>
+      </div>
+    {% endif %}
     <div class="ca-stat">
       <div class="ca-stat-num is-text">
         {% include "judge/includes/verdict_badge.html" with verdict=submission.verdict verdict_status=submission.status %}
@@ -120,6 +126,9 @@
           <p class="small text-muted">This student has no attempt at the test any more, so there is no score to change.</p>
         {% else %}
           <p class="small text-muted">This problem is no longer part of the test, so it does not count.</p>
+        {% endif %}
+        {% if submission.kind == "submit" %}
+          {% include "judge/includes/ai_review_panel.html" %}
         {% endif %}
       </div>
       <div class="col-lg-5">

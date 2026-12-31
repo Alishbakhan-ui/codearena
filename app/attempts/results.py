@@ -18,6 +18,11 @@ released AND the student's attempt is over, a Submit shows
 feedback_level() decides; the page and the JSON both use it. Run results
 (public examples and the student's own input) are always shown in full.
 Teachers use other views and always see everything.
+
+AI JUDGE (Task 6, student_ai_feedback): a student sees the AI's reasoning and
+issues for a Submit ONLY once results are released, their attempt is over AND
+the teacher switched "AI feedback" on for the test. Never the AI score, its
+confidence, the raw answer or the prompt details.
 """
 from django.urls import reverse
 
@@ -67,6 +72,28 @@ def feedback_level(submission, attempt=None):
         level = submission.exam.during_test_feedback
         return level if level in (FEEDBACK_VERDICT, FEEDBACK_SUBMITTED) else FEEDBACK_FULL
     return attempt_feedback_level(attempt)
+
+
+def student_ai_feedback(submission, attempt):
+    """
+    None: show nothing about the AI. {"available": False}: show "AI review not
+    available". {"available": True, "reasoning", "issues"}: show these words.
+    attempt: the student's attempt at the submission's test (or None).
+    """
+    from attempts.grading import review_of
+
+    if attempt is None or submission.kind != submission.Kind.SUBMIT or not submission.exam_id:
+        return None
+    if attempt.exam_id != submission.exam_id or attempt.student_id != submission.user_id:
+        return None
+    exam = attempt.exam
+    if not (exam.results_released and exam.show_ai_feedback and attempt.state() == "finished"):
+        return None
+    review = review_of(submission)
+    if review is None or not review.is_done:
+        return {"available": False}
+    issues = [str(issue) for issue in (review.issues or [])][:10]
+    return {"available": True, "reasoning": review.reasoning, "issues": issues}
 
 
 def student_result_rows(submission):

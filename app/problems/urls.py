@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import exam_views, views
+from . import ai_views, exam_views, views
 
 urlpatterns = [
     # Question bank
@@ -21,6 +21,10 @@ urlpatterns = [
     path("teacher/problems/<int:pk>/cases/<int:case_pk>/edit/", views.test_case_edit, name="test_case_edit"),
     path("teacher/problems/<int:pk>/cases/<int:case_pk>/delete/", views.test_case_delete,
          name="test_case_delete"),
+    # AI test case helper (Task 6)
+    path("teacher/problems/<int:pk>/cases/ai/", ai_views.problem_ai_test_cases, name="problem_ai_test_cases"),
+    path("teacher/problems/<int:pk>/cases/ai/<int:request_pk>/add/", ai_views.problem_ai_test_cases_add,
+         name="problem_ai_test_cases_add"),
     # Tests (Exams)
     path("teacher/tests/", exam_views.exam_list, name="exam_list"),
     path("teacher/tests/new/", exam_views.exam_create, name="exam_create"),

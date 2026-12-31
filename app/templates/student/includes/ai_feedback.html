@@ -1,0 +1,24 @@
+{% comment %}
+  The AI judge's words on one submission, for the student (attempts/results.py
+  student_ai_feedback decides if this is shown at all). Only the reasoning and
+  the issues: no AI score, no confidence, no raw answer. Escaped, never |safe.
+  Needs `feedback`; optional `title` (a problem title).
+{% endcomment %}<section class="ca-section">
+  <div class="ca-section-head">
+    <h2>{% if title %}AI review · {{ title }}{% else %}AI review of your code{% endif %}</h2>
+    <span class="ca-section-sub">Written by a computer program. Your teacher has the final say on your marks.</span>
+  </div>
+  {% if feedback.available %}
+    <div class="ca-feedback mb-2">{{ feedback.reasoning|linebreaksbr }}</div>
+    {% if feedback.issues %}
+      <div class="small fw-semibold mb-1">Things to look at</div>
+      <ul class="small mb-0">
+        {% for issue in feedback.issues %}<li>{{ issue }}</li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="small text-muted mb-0">No problems were found.</p>
+    {% endif %}
+  {% else %}
+    <p class="small text-muted mb-0">AI review not available for this submission.</p>
+  {% endif %}
+</section>

@@ -9,6 +9,18 @@
     <dd><span class="ca-num">{{ pr.final|floatformat:"-2" }}</span> <span class="text-muted">/ {{ pr.marks }}</span>
       {% if pr.is_overridden %}<span class="ca-badge ca-badge-warn ca-badge-sm ms-1">edited</span>{% endif %}</dd>
   </div>
+  {% if pr.ai_score is not None %}
+    <div>
+      <dt>Tests + AI judge</dt>
+      <dd><span class="ca-num">{{ pr.combined|floatformat:"-2" }}</span>
+        <span class="small text-muted fw-normal"> = tests {{ pr.problem.test_weight_percent }}% + AI {{ pr.problem.ai_weight_percent }}% (AI score {{ pr.ai_score|floatformat:"0" }}/100)</span></dd>
+    </div>
+  {% elif pr.counted %}
+    <div>
+      <dt>AI judge</dt>
+      <dd><span class="small text-muted fw-normal">AI review not available: the test score counts in full.</span></dd>
+    </div>
+  {% endif %}
   <div>
     <dt>Computed from the judge</dt>
     <dd><span class="ca-num">{{ pr.computed|floatformat:"-2" }}</span>

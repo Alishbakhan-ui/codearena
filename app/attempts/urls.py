@@ -11,6 +11,8 @@ urlpatterns = [
          name="exam_results_settings"),
     path("teacher/tests/<int:pk>/results/problems/<int:problem_pk>/rejudge/", teacher_views.exam_rejudge_problem,
          name="exam_rejudge_problem"),
+    path("teacher/tests/<int:pk>/results/problems/<int:problem_pk>/ai-review/", teacher_views.exam_ai_rerun_problem,
+         name="exam_ai_rerun_problem"),
     path("teacher/tests/<int:pk>/attempts/<int:attempt_pk>/", teacher_views.exam_attempt_detail,
          name="exam_attempt_detail"),
     path("teacher/tests/<int:pk>/attempts/<int:attempt_pk>/comment/", teacher_views.exam_attempt_comment,

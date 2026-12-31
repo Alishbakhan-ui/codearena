@@ -1,6 +1,8 @@
 {% comment %}
   One problem cell of the results grid: the counted score (or the override),
   a small verdict badge, and an "edited" tag when a teacher overrode it.
+  AI judge (Task 6): an AI badge (score, failed, skipped or running) and the
+  AI disagreement flag, both with words, not colour alone.
   Needs `cell` (an attempts.grading.ProblemResult).
 {% endcomment %}{% with link=cell.link_submission %}
 <span class="ca-score">
@@ -16,7 +18,23 @@
     <span class="ca-score-badge">{% include "judge/includes/verdict_badge.html" with verdict=link.verdict verdict_status=link.status %}</span>
   {% endif %}
   {% if cell.is_overridden %}
-    <span class="ca-badge ca-badge-warn ca-badge-sm" title="Score set by a teacher. Computed score: {{ cell.computed|floatformat:'-2' }}">edited</span>
+    <span class="ca-badge ca-badge-warn ca-badge-sm" title="Score set by a teacher. Computed score: {{ cell.combined|floatformat:'-2' }}">edited</span>
   {% endif %}
+  {% with review=cell.ai_review %}
+    {% if review %}
+      {% if review.status == "done" %}
+        <span class="ca-badge ca-badge-info ca-badge-sm" title="AI review: {{ review.get_assessment_display }}, {{ review.score }} of 100">AI {{ review.score }}</span>
+      {% elif review.status == "failed" %}
+        <span class="ca-badge ca-badge-warn ca-badge-sm" title="AI review failed: {{ review.error_message }} The test score counts.">AI failed</span>
+      {% elif review.status == "pending" %}
+        <span class="ca-badge ca-badge-muted ca-badge-sm" title="The AI review is running">AI …</span>
+      {% else %}
+        <span class="ca-badge ca-badge-muted ca-badge-sm" title="AI review skipped: {{ review.error_message }}">AI skipped</span>
+      {% endif %}
+      {% if review.flag_reason %}
+        <span class="ca-badge ca-badge-danger ca-badge-sm" title="{{ review.flag_reason }}"><i class="bi bi-flag-fill" aria-hidden="true"></i>AI flag</span>
+      {% endif %}
+    {% endif %}
+  {% endwith %}
 </span>
 {% endwith %}

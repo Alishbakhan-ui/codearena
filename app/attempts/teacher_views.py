@@ -27,6 +27,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from judge.ai_review import AIRerunRefused, availability_reason, rerun_ai_for_problem
 from judge.models import Submission
 from judge.rejudge import rejudge_problem
 from problems.exam_views import get_own_exam
@@ -158,7 +159,8 @@ def exam_results_page(request, pk):
         },
         "analytics": analytics,
         "rejudge_items": [
-            {"entry": entry, "problem": entry.problem, "submits": submit_counts.get(entry.problem_id, 0)}
+            {"entry": entry, "problem": entry.problem, "submits": submit_counts.get(entry.problem_id, 0),
+             "ai_blocker": availability_reason(entry.problem)}
             for entry in entries
         ],
     }
@@ -252,6 +254,24 @@ def exam_rejudge_problem(request, pk, problem_pk):
     return redirect("exam_results", pk=exam.pk)
 
 
+@teacher_or_admin
+@require_POST
+def exam_ai_rerun_problem(request, pk, problem_pk):
+    """Re-run the AI review of every Submit of one problem in this test (owner or admin; audited)."""
+    exam = get_own_exam(request, pk)
+    entry = _get_entry(exam, problem_pk)
+    try:
+        queued, skipped = rerun_ai_for_problem(exam, entry.problem, request.user)
+    except AIRerunRefused as error:
+        messages.error(request, str(error))
+    else:
+        text = f'AI review queued for {queued} submission{"s" if queued != 1 else ""} of "{entry.problem.title}".'
+        if skipped:
+            text += f" {skipped} skipped (being judged right now, or not judged)."
+        messages.success(request, text)
+    return redirect("exam_results", pk=exam.pk)
+
+
 # --- One student's attempt -----------------------------------------------------------
 
 def _normalized(code):
@@ -268,7 +288,8 @@ def exam_attempt_detail(request, pk, attempt_pk):
     by_problem = defaultdict(list)
     for submission in (
         Submission.objects.filter(exam=exam, user_id=attempt.student_id)
-        .defer("code", "compile_output", "custom_input")
+        .select_related("ai_review")
+        .defer("code", "compile_output", "custom_input", "ai_review__raw_response")
         .order_by("created_at", "id")
     ):
         by_problem[submission.problem_id].append(submission)

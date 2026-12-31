@@ -40,6 +40,7 @@ from .results import (
     attempt_feedback_level,
     feedback_level,
     is_internal_error,
+    student_ai_feedback,
     student_result_rows,
     submission_status_data,
 )
@@ -217,6 +218,14 @@ def _released_results(attempt, rows):
     }
     if exam.show_standings:
         context["standings"] = standings(exam_results(exam))
+    if exam.show_ai_feedback:
+        # The AI judge's words on the submission that counts, per problem (attempts/results.py decides).
+        context["ai_feedback_items"] = [
+            {"problem": item.problem, "submission": item.counted_submission,
+             "feedback": student_ai_feedback(item.counted_submission, attempt)}
+            for item in result.problems
+            if item.counted_submission is not None
+        ]
     return context
 
 
@@ -439,4 +448,12 @@ def submission_page(request, pk):
     if submission.exam_id and submission.exam.results_released and submission.teacher_feedback:
         attempt = ExamAttempt.objects.filter(student=request.user, exam_id=submission.exam_id).first()
         context["show_feedback"] = attempt is not None and attempt.state() == "finished"
+    # The AI judge's words (Task 6): released + attempt over + "AI feedback" on (attempts/results.py).
+    if submission.exam_id and submission.exam.results_released and submission.exam.show_ai_feedback:
+        attempt = (
+            ExamAttempt.objects.select_related("exam")
+            .filter(student=request.user, exam_id=submission.exam_id)
+            .first()
+        )
+        context["ai_feedback"] = student_ai_feedback(submission, attempt)
     return render(request, "student/submission.html", context)

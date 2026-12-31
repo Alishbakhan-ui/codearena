@@ -79,7 +79,7 @@
       <li>
         <div class="ca-min-0">
           <span class="fw-semibold" id="ca-setting-ai-feedback">Show AI feedback to students</span>
-          <div class="small text-muted">The AI judge comes later. This setting is saved now and respected then.</div>
+          <div class="small text-muted">The AI judge's reasoning and issues for the submission that counts. Never the AI score, its confidence or its raw answer.</div>
         </div>
         {% include "includes/toggle_form.html" with action=settings_url setting="ai_feedback" on=exam.show_ai_feedback label_id="ca-setting-ai-feedback" %}
       </li>
@@ -176,7 +176,7 @@
       </section>
 
       <section class="ca-section">
-        <div class="ca-section-head"><h2>Rejudge</h2><span class="ca-section-sub">Same code, same language. Submissions that are being judged right now are skipped.</span></div>
+        <div class="ca-section-head"><h2>Rejudge</h2><span class="ca-section-sub">Same code, same language. Submissions that are being judged right now are skipped. "Re-run AI" asks the AI judge again; the test scores stay as they are.</span></div>
         {% if rejudge_items %}
           <ul class="ca-list">
             {% for item in rejudge_items %}
@@ -185,6 +185,7 @@
                   <span class="fw-semibold">{{ forloop.counter }}. {{ item.problem.title }}</span>
                   <div class="small text-muted ca-num">{{ item.submits }} submission{{ item.submits|pluralize }}</div>
                 </div>
+                <div class="d-flex flex-wrap justify-content-end gap-2">
                 <form method="post" action="{% url 'exam_rejudge_problem' exam.pk item.problem.pk %}" class="m-0"
                       onsubmit="return confirm('Rejudge all submissions for this problem? Scores can change. The earlier results are kept in the history of each submission.');">
                   {% csrf_token %}
@@ -192,6 +193,14 @@
                     <i class="bi bi-arrow-repeat" aria-hidden="true"></i>Rejudge all<span class="visually-hidden"> submissions for {{ item.problem.title }}</span>
                   </button>
                 </form>
+                <form method="post" action="{% url 'exam_ai_rerun_problem' exam.pk item.problem.pk %}" class="m-0"
+                      onsubmit="return confirm('Re-run the AI review for all submissions of this problem? The AI part of the scores can change. This sends each submission to the AI provider again.');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary" {% if not item.submits or item.ai_blocker %}disabled title="{% if item.ai_blocker %}AI review not available: {{ item.ai_blocker }}{% else %}No submissions yet{% endif %}"{% endif %}>
+                    <i class="bi bi-stars" aria-hidden="true"></i>Re-run AI for all<span class="visually-hidden"> submissions of {{ item.problem.title }}</span>
+                  </button>
+                </form>
+                </div>
               </li>
             {% endfor %}
           </ul>

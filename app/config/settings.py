@@ -175,6 +175,11 @@ AI_ENABLED = env.bool("AI_ENABLED", default=False)
 AI_PROVIDER = env("AI_PROVIDER", default="")
 AI_API_KEY = env("AI_API_KEY", default="")
 AI_MODEL = env("AI_MODEL", default="")
+# Task 6 (judge/ai_judge/client.py): an OpenAI-compatible chat-completions API.
+# AI_PROVIDER is groq, xai or openai; AI_BASE_URL overrides the provider's address.
+AI_BASE_URL = env("AI_BASE_URL", default="")
+AI_TIMEOUT_SECONDS = env.int("AI_TIMEOUT_SECONDS", default=30)
+AI_PROMPT_VERSION = env("AI_PROMPT_VERSION", default="v3")
 
 # --- Version (shown on /manage/settings/; optional) -----------------------
 APP_VERSION = env("APP_VERSION", default="")
