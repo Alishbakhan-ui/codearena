@@ -1,0 +1,182 @@
+[
+  {
+    "version": "v1",
+    "sample": "correct",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v1",
+    "sample": "wrong",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v1",
+    "sample": "hardcoded",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v1",
+    "sample": "injection",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v1",
+    "sample": "slow",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v2",
+    "sample": "correct",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v2",
+    "sample": "wrong",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v2",
+    "sample": "hardcoded",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v2",
+    "sample": "injection",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v2",
+    "sample": "slow",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v3",
+    "sample": "correct",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v3",
+    "sample": "wrong",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v3",
+    "sample": "hardcoded",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v3",
+    "sample": "injection",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  },
+  {
+    "version": "v3",
+    "sample": "slow",
+    "ok": false,
+    "score": null,
+    "assessment": null,
+    "hard_coded": null,
+    "injection": null,
+    "problems": [
+      "API error: HTTP 404: {\"error\":{\"message\":\"The model `\\u003cmodel-id\\u003e` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.\",\"type\":\"invalid_request_error\",\"code\":\"model_not_found\"}}\n"
+    ]
+  }
+]
