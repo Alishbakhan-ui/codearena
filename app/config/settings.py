@@ -67,6 +67,8 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
+            # Date/time filters in every template (core/templatetags/datetimes.py).
+            "builtins": ["core.templatetags.datetimes"],
         },
     },
 ]
@@ -131,6 +133,9 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Karachi"
 USE_I18N = True
 USE_TZ = True
+# 12-hour times with AM/PM ("30 Dec 2026, 11:30 PM"), also in Django admin.
+# Same formats as core/timefmt.py, which templates and emails use.
+FORMAT_MODULE_PATH = ["config.formats"]
 
 # --- Static and media files -----------------------------------------------
 STATIC_URL = "static/"

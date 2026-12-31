@@ -9,5 +9,5 @@
 {% endcomment %}<span class="ca-countdown" role="timer" aria-live="off"
       data-ca-countdown data-until="{{ until|date:'U' }}" data-server-now="{{ server_now|date:'U' }}"
       data-ended-text="{{ ended_text|default:'Time is up' }}"{% if reload %} data-ca-reload-on-end{% endif %}>
-  <i class="bi bi-stopwatch" aria-hidden="true" data-ca-countdown-icon></i><span data-ca-countdown-text>until {{ until|date:"H:i" }}</span><span class="visually-hidden" data-ca-countdown-note></span>
+  <i class="bi bi-stopwatch" aria-hidden="true" data-ca-countdown-icon></i><span data-ca-countdown-text>until {{ until|ca_time }}</span><span class="visually-hidden" data-ca-countdown-note></span>
 </span>

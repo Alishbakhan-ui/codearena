@@ -4,9 +4,11 @@ from django import forms
 from accounts.forms import BootstrapFormMixin
 from core.models import AuditLog, PlatformSettings
 from problems.constants import LANGUAGES
-from problems.models import Exam
+from problems.models import EXAM_MAX_YEAR, EXAM_MIN_YEAR, Exam
 
 from .student_import import MAX_IMPORT_BYTES
+
+DATE_RANGE = {"min": f"{EXAM_MIN_YEAR}-01-01", "max": f"{EXAM_MAX_YEAR}-12-31"}
 
 
 class StudentImportForm(BootstrapFormMixin, forms.Form):
@@ -116,8 +118,9 @@ class AuditFilterForm(BootstrapFormMixin, forms.Form):
     action = forms.ChoiceField(required=False, label="Action")
     actor = forms.CharField(required=False, max_length=100, label="Actor",
                             widget=forms.TextInput(attrs={"placeholder": "Name or email"}))
-    date_from = forms.DateField(required=False, label="From", widget=forms.DateInput(attrs={"type": "date"}))
-    date_to = forms.DateField(required=False, label="To", widget=forms.DateInput(attrs={"type": "date"}))
+    # min/max: 4-digit years only in the browser's date picker; clean() checks the same range.
+    date_from = forms.DateField(required=False, label="From", widget=forms.DateInput(attrs={"type": "date", **DATE_RANGE}))
+    date_to = forms.DateField(required=False, label="To", widget=forms.DateInput(attrs={"type": "date", **DATE_RANGE}))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -127,6 +130,12 @@ class AuditFilterForm(BootstrapFormMixin, forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        start, end = cleaned.get("date_from"), cleaned.get("date_to")
+        for name in ("date_from", "date_to"):
+            value = cleaned.get(name)
+            if value and not EXAM_MIN_YEAR <= value.year <= EXAM_MAX_YEAR:
+                self.add_error(name, f"The year must be between {EXAM_MIN_YEAR} and {EXAM_MAX_YEAR}.")
+                cleaned[name] = None
         start, end = cleaned.get("date_from"), cleaned.get("date_to")
         if start and end and start > end:
             self.add_error("date_to", "Must be on or after the From date.")

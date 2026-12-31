@@ -1,5 +1,6 @@
-{% comment %}Badge for an attempt's `state` (see ExamAttempt.state).{% endcomment %}{% if state == "running" %}<span class="ca-badge ca-badge-accent"><i class="bi bi-play-circle" aria-hidden="true"></i>In progress</span>
-{% elif state == "ready" %}<span class="ca-badge ca-badge-success"><i class="bi bi-broadcast" aria-hidden="true"></i>Open, not started</span>
-{% elif state == "upcoming" %}<span class="ca-badge ca-badge-info"><i class="bi bi-calendar-event" aria-hidden="true"></i>Upcoming</span>
+{% comment %}Status of an attempt's `state` (see ExamAttempt.state), in words with an icon. Optional `released`: results are out.{% endcomment %}{% if state == "running" %}<span class="ca-badge ca-badge-accent"><i class="bi bi-play-circle" aria-hidden="true"></i>In progress</span>
+{% elif state == "ready" %}<span class="ca-badge ca-badge-success"><i class="bi bi-broadcast" aria-hidden="true"></i>Not started: open now</span>
+{% elif state == "upcoming" %}<span class="ca-badge ca-badge-info"><i class="bi bi-calendar-event" aria-hidden="true"></i>Not started</span>
+{% elif state == "finished" and released %}<span class="ca-badge ca-badge-success"><i class="bi bi-trophy" aria-hidden="true"></i>Results released</span>
 {% elif state == "finished" %}<span class="ca-badge ca-badge-muted"><i class="bi bi-check2-circle" aria-hidden="true"></i>Finished</span>
 {% else %}<span class="ca-badge ca-badge-muted"><i class="bi bi-x-circle" aria-hidden="true"></i>Missed</span>{% endif %}

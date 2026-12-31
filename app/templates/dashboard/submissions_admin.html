@@ -69,7 +69,7 @@
           <tbody>
             {% for submission in rows %}
               <tr>
-                <td class="text-muted ca-nowrap ca-num small">{{ submission.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td class="text-muted ca-nowrap ca-num small">{{ submission.created_at|ca_datetime:"seconds" }}</td>
                 <td>{% include "includes/person.html" with person=submission.user sub=submission.user.email %}</td>
                 <td>{{ submission.problem.title }} <span class="small text-muted d-block">{{ submission.get_kind_display }} · {{ submission.get_status_display }}</span></td>
                 <td>{% if submission.exam %}{{ submission.exam.title }}{% else %}<span class="text-muted">–</span>{% endif %}</td>

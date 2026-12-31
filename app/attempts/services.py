@@ -17,6 +17,7 @@ from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
+from core.timefmt import format_datetime
 from judge.models import Submission
 from judge.services import SubmissionRefused, create_submission
 from problems.constants import MAX_CODE_CHARS
@@ -41,7 +42,7 @@ class AttemptClosed(SubmissionRefused):
 
 
 def _local(moment):
-    return timezone.localtime(moment).strftime("%d %b %Y, %H:%M")
+    return format_datetime(moment)
 
 
 # --- Joining -----------------------------------------------------------------
