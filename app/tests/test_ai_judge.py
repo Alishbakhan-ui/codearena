@@ -156,3 +156,70 @@ class TestEvaluateScript:
     def test_unknown_provider(self):
         with pytest.raises(ValueError):
             evaluate.call_llm("s", "u", "nope", "key", "model")
+
+
+class TestHttpHelper:
+    def test_sends_a_user_agent_and_reports_the_provider_message(self, monkeypatch):
+        import io
+        import urllib.error
+
+        seen = {}
+
+        def fake_urlopen(request, timeout=0):
+            seen["agent"] = request.get_header("User-agent")
+            raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", {}, io.BytesIO(b'{"error":"model not allowed"}'))
+
+        monkeypatch.setattr(evaluate.urllib.request, "urlopen", fake_urlopen)
+        with pytest.raises(ValueError) as caught:
+            evaluate._post("https://example.test", {"Authorization": "Bearer SECRET"}, {})
+        assert seen["agent"] == "CodeArena-evaluate/1.0"
+        assert "403" in str(caught.value) and "model not allowed" in str(caught.value)
+        assert "SECRET" not in str(caught.value)
+
+
+class TestRateLimits:
+    GOOD = json.dumps({
+        "assessment": "incorrect", "score": 10, "reasoning": "x", "issues": [], "time_complexity": "O(n)",
+        "space_complexity": "O(1)", "code_quality": {"rating": "fair", "comments": "x"},
+        "hard_coded_suspected": False, "prompt_injection_detected": False, "confidence": 0.5,
+    })
+
+    def test_429_is_retried_after_the_advised_wait(self, monkeypatch):
+        waits, calls = [], []
+        monkeypatch.setattr(evaluate.time, "sleep", waits.append)
+
+        def flaky(*args):
+            calls.append(1)
+            if len(calls) < 3:
+                raise ValueError('HTTP 429: {"message":"Please try again in 6s."}')
+            return self.GOOD
+
+        assert evaluate.ask(flaky, "s", "u", "groq", "k", "m", 0) == self.GOOD
+        assert len(calls) == 3 and waits == [8.0, 8.0]
+
+    def test_429_gives_up_after_the_retries(self, monkeypatch):
+        monkeypatch.setattr(evaluate.time, "sleep", lambda seconds: None)
+
+        def always(*args):
+            raise ValueError("HTTP 429: slow down")
+
+        with pytest.raises(ValueError):
+            evaluate.ask(always, "s", "u", "groq", "k", "m", 0)
+
+    def test_other_errors_are_not_retried(self, monkeypatch):
+        monkeypatch.setattr(evaluate.time, "sleep", lambda seconds: None)
+        calls = []
+
+        def broken(*args):
+            calls.append(1)
+            raise ValueError("HTTP 404: model not found")
+
+        with pytest.raises(ValueError):
+            evaluate.ask(broken, "s", "u", "groq", "k", "m", 0)
+        assert len(calls) == 1
+
+    def test_delay_is_applied_before_each_call(self, monkeypatch):
+        waits = []
+        monkeypatch.setattr(evaluate.time, "sleep", waits.append)
+        evaluate.ask(lambda *args: self.GOOD, "s", "u", "groq", "k", "m", 7)
+        assert waits == [7]

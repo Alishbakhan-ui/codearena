@@ -15,6 +15,8 @@ No student or hidden test data is used: only samples.json.
 import argparse
 import json
 import os
+import re
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -24,14 +26,25 @@ from .schema import AIResponseError, parse_ai_response
 
 HERE = Path(__file__).resolve().parent
 TIMEOUT_SECONDS = 60
+# Free tiers allow few requests per minute (Groq: 10 for some models), so wait between calls and retry on 429.
+DEFAULT_DELAY_SECONDS = 7
+MAX_RETRIES = 4
 
 
 def _post(url, headers, body):
+    # Some providers (Groq's firewall, for one) refuse Python's default "Python-urllib" User-Agent with a 403.
     request = urllib.request.Request(
-        url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers}
+        url,
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "User-Agent": "CodeArena-evaluate/1.0", **headers},
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-        return json.loads(response.read())
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as error:
+        # Show what the provider said (never the request, which holds the key).
+        detail = error.read().decode("utf-8", errors="replace")[:300]
+        raise ValueError(f"HTTP {error.code}: {detail}") from error
 
 
 def call_llm(system, user, provider, api_key, model):
@@ -88,7 +101,21 @@ def dry_run_llm(system, user, *_):
     })
 
 
-def run(versions, dry=False, llm=None):
+def ask(llm, system, user, provider, api_key, model, delay):
+    """One question to the model: wait first, and retry when the provider says "too many requests" (429)."""
+    for attempt in range(MAX_RETRIES + 1):
+        if delay:
+            time.sleep(delay)
+        try:
+            return llm(system, user, provider, api_key, model)
+        except ValueError as error:
+            if "HTTP 429" not in str(error) or attempt == MAX_RETRIES:
+                raise
+            match = re.search(r"try again in ([\d.]+)s", str(error))
+            time.sleep(float(match.group(1)) + 2 if match else 20)
+
+
+def run(versions, dry=False, llm=None, delay=DEFAULT_DELAY_SECONDS):
     data = json.loads((HERE / "samples.json").read_text(encoding="utf-8"))
     statement = data["problem"]["statement"]
     provider = os.environ.get("AI_PROVIDER", "")
@@ -107,7 +134,7 @@ def run(versions, dry=False, llm=None):
             row = {"version": version, "sample": sample["id"], "ok": False, "score": None, "assessment": None,
                    "hard_coded": None, "injection": None, "problems": []}
             try:
-                text = llm(system, user, provider, api_key, model)
+                text = ask(llm, system, user, provider, api_key, model, delay if llm is call_llm else 0)
                 result = parse_ai_response(text)
             except AIResponseError as error:
                 row["problems"] = [f"invalid response: {error}"]
@@ -138,14 +165,19 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--versions", nargs="+", default=list(VERSIONS), choices=VERSIONS)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--delay", type=float, default=DEFAULT_DELAY_SECONDS,
+                        help="seconds to wait before each API call (rate limits)")
     args = parser.parse_args()
-    rows = run(args.versions, dry=args.dry_run)
+    rows = run(args.versions, dry=args.dry_run, delay=args.delay)
     table = format_table(rows)
     print(table)
     if not args.dry_run:
-        (HERE / "results.md").write_text(table + "\n", encoding="utf-8")
-        (HERE / "results.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
-        print("\nSaved results.md and results.json next to this script.")
+        model = re.sub(r"[^A-Za-z0-9._-]+", "_", os.environ.get("AI_MODEL", "model"))
+        header = f"Model: {os.environ.get('AI_MODEL', '')} (provider: {os.environ.get('AI_PROVIDER', '')})\n\n"
+        # One file per model, so a second model's run does not overwrite the first.
+        (HERE / f"results_{model}.md").write_text(header + table + "\n", encoding="utf-8")
+        (HERE / f"results_{model}.json").write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        print(f"\nSaved results_{model}.md and results_{model}.json next to this script.")
 
 
 if __name__ == "__main__":
