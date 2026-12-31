@@ -240,6 +240,14 @@ class TestValidAnswer:
         assert body["model"] == "test-model"
         assert [m["role"] for m in body["messages"]] == ["system", "user"]
 
+    def test_the_request_sends_a_user_agent(self, ai_on, http):
+        # Groq (Cloudflare) refuses urllib's default "Python-urllib" User-Agent with HTTP 403.
+        fake = http(answer())
+        ai_client.chat([{"role": "user", "content": "hi"}])
+        user_agent = fake.requests[0].get_header("User-agent")
+        assert user_agent == "CodeArena/1.0"
+        assert "Python-urllib" not in user_agent
+
     @pytest.mark.parametrize("provider, url", [
         ("groq", "https://api.groq.com/openai/v1"),
         ("xai", "https://api.x.ai/v1"),

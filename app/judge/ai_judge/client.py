@@ -42,6 +42,8 @@ PROVIDER_BASE_URLS = {
 DEFAULT_TIMEOUT_SECONDS = 30
 MAX_OUTPUT_TOKENS = 1500  # Same limit as evaluate.py; a review is well under it.
 MAX_RESPONSE_BYTES = 1_000_000  # A bigger answer is refused (and never stored).
+# Groq's Cloudflare protection answers 403 to urllib's default "Python-urllib/3.x" User-Agent.
+USER_AGENT = "CodeArena/1.0"
 
 
 class AIError(Exception):
@@ -129,7 +131,7 @@ def chat(messages, config=None, max_tokens=MAX_OUTPUT_TOKENS, json_mode=True):
             "Content-Type": "application/json",
             "Accept": "application/json",
             "Authorization": f"Bearer {config.api_key}",
-            "User-Agent": "CodeArena-AI-judge",
+            "User-Agent": USER_AGENT,
         },
         method="POST",
     )

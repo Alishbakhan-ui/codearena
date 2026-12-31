@@ -28,7 +28,8 @@ TIMEOUT_SECONDS = 60
 
 def _post(url, headers, body):
     request = urllib.request.Request(
-        url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers}
+        url, data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json", "User-Agent": "CodeArena/1.0", **headers},
     )
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         return json.loads(response.read())
