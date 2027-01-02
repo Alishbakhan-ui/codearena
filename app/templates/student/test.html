@@ -17,7 +17,8 @@
       <p class="ca-status-line">
         {% if state == "running" %}
           <span class="ca-status-word is-running"><i class="bi bi-play-circle" aria-hidden="true"></i>In progress:</span>
-          <span>time left {% include "student/includes/countdown.html" with until=deadline reload=True %}</span>
+          {# The live countdown is in the top bar only; here the end time as plain text. #}
+          <span>ends at <span class="ca-num">{{ deadline|ca_time }}</span></span>
         {% elif state == "finished" and released %}
           <span class="ca-status-word is-done"><i class="bi bi-trophy" aria-hidden="true"></i>Finished:</span>
           <span><span class="ca-num fw-semibold">{{ marks|floatformat:"-2" }} / {{ out_of }}</span> marks</span>

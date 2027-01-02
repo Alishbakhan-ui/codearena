@@ -261,13 +261,13 @@ def exam_ai_rerun_problem(request, pk, problem_pk):
     exam = get_own_exam(request, pk)
     entry = _get_entry(exam, problem_pk)
     try:
-        queued, skipped = rerun_ai_for_problem(exam, entry.problem, request.user)
-    except AIRerunRefused as error:
+        queued, skipped = rerun_ai_for_problem(exam, entry.problem, request.user, rate_limit=True)
+    except AIRerunRefused as error:  # Also AIRerunRateLimited.
         messages.error(request, str(error))
     else:
         text = f'AI review queued for {queued} submission{"s" if queued != 1 else ""} of "{entry.problem.title}".'
         if skipped:
-            text += f" {skipped} skipped (being judged right now, or not judged)."
+            text += f" {skipped} skipped (being judged or AI-reviewed right now, or not judged)."
         messages.success(request, text)
     return redirect("exam_results", pk=exam.pk)
 

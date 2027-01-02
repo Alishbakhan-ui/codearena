@@ -163,6 +163,9 @@ class AIReview(models.Model):
     raw_response = models.TextField(blank=True)  # At most 10 KB. Teachers and admins only.
     error_message = models.CharField(max_length=300, blank=True)  # Why it failed or was skipped. No secrets.
     created_at = models.DateTimeField(auto_now_add=True)
+    # When it was last queued (first review and every re-run). A pending review queued
+    # long ago (or with none: rows from before this field) is stuck and may be re-run.
+    queued_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
     RESULT_FIELDS = (

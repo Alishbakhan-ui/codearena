@@ -151,8 +151,8 @@ def teacher_submission_ai_rerun(request, pk):
     """Re-run the AI review of one Submit: the test's owner or an admin only (audited)."""
     submission = _get_submission(request, pk, manage=True)
     try:
-        rerun_ai_review(submission.pk, request.user)
-    except AIRerunRefused as error:
+        rerun_ai_review(submission.pk, request.user, rate_limit=True)
+    except AIRerunRefused as error:  # Also AIRerunRateLimited and "already running".
         messages.error(request, str(error))
     else:
         messages.success(request, "AI review queued. Refresh this page in a little while to see it.")
