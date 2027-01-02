@@ -185,8 +185,9 @@ class TestDashboard:
 # --- 6. "During the test, students see" -----------------------------------------------
 
 class TestDuringTestFeedback:
-    def test_default_is_full_results(self, db, exam):
-        assert Exam.objects.get(pk=exam.pk).during_test_feedback == Exam.DuringTestFeedback.FULL
+    def test_default_is_verdict_only(self, db):
+        # Changed after manual testing: new tests default to "Verdict only" (see tests/test_after_ai_testing.py).
+        assert Exam().during_test_feedback == Exam.DuringTestFeedback.VERDICT
 
     def test_full_results(self, login, student, problem, exam):
         publish(exam)

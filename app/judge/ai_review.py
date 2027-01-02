@@ -26,6 +26,7 @@ the disagreement flag. A flag never changes marks by itself.
 """
 import logging
 import uuid
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -35,6 +36,7 @@ from core.models import AuditLog
 from core.platform import is_ai_judge_enabled
 
 from .ai_judge.client import AIError, get_config, is_ai_configured
+from .ai_ratelimit import RERUN_ONE, RERUN_PROBLEM, take_ai_rerun_slot, too_many_ai_reruns_message
 from .ai_judge.review import InvalidAIResponse, cut_raw, is_safe_prompt_version, review_code
 from .models import AIReview, Submission
 
@@ -190,6 +192,7 @@ def _begin(submission, review):
         review.provider = config.provider[:20]
         review.model = config.model[:100]
         review.prompt_version = config.prompt_version[:20]
+        review.queued_at = timezone.now()
     review.save()
     apply_review(submission, review)
     if review.status == AIReview.Status.PENDING:
@@ -233,10 +236,43 @@ class AIRerunRefused(Exception):
     """The re-run was not started. The message is shown to the teacher."""
 
 
-def rerun_ai_review(submission_id, actor=None, log=True):
+class AIRerunRateLimited(AIRerunRefused):
+    """Too many re-runs (judge/ai_ratelimit.py). retry_after: seconds to wait. Nothing was queued or counted."""
+
+    def __init__(self, retry_after):
+        self.retry_after = retry_after
+        super().__init__(too_many_ai_reruns_message(retry_after))
+
+
+ALREADY_RUNNING = "The AI review is already running for this submission."
+# A pending review queued longer ago than this (or never: no queued_at) is stuck, e.g.
+# its worker died, and may be re-run. A fresh pending one is refused (ALREADY_RUNNING).
+STUCK_AFTER = timedelta(minutes=10)
+
+
+def is_fresh_pending(review, now=None):
+    """Pending and queued less than STUCK_AFTER ago: the re-run buttons refuse it."""
+    if review is None or review.status != AIReview.Status.PENDING or review.queued_at is None:
+        return False
+    now = now or timezone.now()
+    return now - review.queued_at < STUCK_AFTER
+
+
+def _take_slot(kind, actor):
+    """Count one press of a re-run button (only for a logged-in user). Raises AIRerunRateLimited."""
+    if actor is None or not getattr(actor, "is_authenticated", False):
+        return
+    wait = take_ai_rerun_slot(kind, actor.pk)
+    if wait:
+        raise AIRerunRateLimited(wait)
+
+
+def rerun_ai_review(submission_id, actor=None, log=True, rate_limit=False):
     """
     Start the AI review of one submission again. The caller checked that the
-    actor owns the submission's test (or is an admin). Raises AIRerunRefused.
+    actor owns the submission's test (or is an admin). Raises AIRerunRefused
+    (also while its review is pending and not stuck: is_fresh_pending). rate_limit=True: the actor's
+    "Re-run AI review" limit is counted, only once every other check passed.
     """
     with transaction.atomic():
         submission = Submission.objects.select_for_update(of=("self",)).select_related("problem").get(pk=submission_id)
@@ -248,6 +284,10 @@ def rerun_ai_review(submission_id, actor=None, log=True):
         if reason:
             raise AIRerunRefused(f"{NOT_AVAILABLE}: {reason}")
         review = AIReview.objects.select_for_update().filter(submission=submission).first()
+        if is_fresh_pending(review):
+            raise AIRerunRefused(ALREADY_RUNNING)
+        if rate_limit:
+            _take_slot(RERUN_ONE, actor)
         previous = review.status if review is not None else ""
         _begin(submission, review)
         if log:
@@ -257,11 +297,18 @@ def rerun_ai_review(submission_id, actor=None, log=True):
     return True
 
 
-def rerun_ai_for_problem(exam, problem, actor=None):
-    """Re-run the AI review of every judged Submit of this problem in this test. Returns (queued, skipped)."""
+def rerun_ai_for_problem(exam, problem, actor=None, rate_limit=False):
+    """
+    Re-run the AI review of every judged Submit of this problem in this test.
+    Submissions still being judged, or whose AI review is pending and not
+    stuck (is_fresh_pending), are skipped. Returns (queued, skipped). rate_limit=True: the actor's
+    "Re-run AI for all" limit is counted (one press), after the availability check.
+    """
     reason = availability_reason(problem)
     if reason:
         raise AIRerunRefused(f"{NOT_AVAILABLE}: {reason}")
+    if rate_limit:
+        _take_slot(RERUN_PROBLEM, actor)
     ids = list(
         Submission.objects.filter(exam=exam, problem=problem, kind=Submission.Kind.SUBMIT)
         .order_by("created_at", "id")

@@ -198,6 +198,16 @@
       </div>
     </section>
   </div>
+
+  {# Finish the test from the problem page too: the same form as student/test.html (only while the attempt runs). #}
+  {% if state == "running" %}
+    <div class="d-flex justify-content-end mt-3">
+      <form method="post" action="{% url 'student_test_finish' exam.pk %}" class="m-0" data-ca-confirm="Finish the test now? You cannot run or submit code afterwards.">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-flag" aria-hidden="true"></i>Finish test</button>
+      </form>
+    </div>
+  {% endif %}
 {% endblock %}
 
 {% block scripts %}

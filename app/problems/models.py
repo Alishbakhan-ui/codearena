@@ -251,7 +251,7 @@ class Exam(models.Model):
         "During the test, students see",
         max_length=10,
         choices=DuringTestFeedback.choices,
-        default=DuringTestFeedback.FULL,
+        default=DuringTestFeedback.VERDICT,  # New tests: verdict only (safer). Saved tests keep their value.
     )
     # Set automatically in save(); see generate_access_code().
     access_code = models.CharField(max_length=8, unique=True, editable=False)

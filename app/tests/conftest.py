@@ -75,9 +75,12 @@ def exam(db, teacher, problem, student):
     from problems.models import ExamProblem
 
     now = timezone.now()
+    # New tests default to "Verdict only" during the test; the shared fixture keeps
+    # "Full results", the setting the existing tests were written for.
     exam = Exam.objects.create(
         title="Test exam", opens_at=now - timedelta(days=1),
         closes_at=now + timedelta(days=1), created_by=teacher,
+        during_test_feedback=Exam.DuringTestFeedback.FULL,
     )
     ExamProblem.objects.create(exam=exam, problem=problem, order=1)
     exam.assigned_students.add(student)

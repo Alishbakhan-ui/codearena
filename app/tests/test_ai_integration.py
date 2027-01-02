@@ -89,9 +89,16 @@ def http_error(status):
 
 
 @pytest.fixture(autouse=True)
-def fresh_platform_cache():
+def fresh_platform_cache(settings):
+    # A local, empty cache: the AI re-run limit (judge/ai_ratelimit.py) counts in it.
+    settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                                   "LOCATION": "codearena-test-ai"}}
+    from django.core.cache import cache
+
+    cache.clear()
     clear_platform_settings_cache()
     yield
+    cache.clear()
     clear_platform_settings_cache()
 
 
@@ -693,9 +700,11 @@ class TestRerun:
                                            django_capture_on_commit_callbacks):
         submission = judged_submit(student, problem, exam)
         old = review(submission, django_capture_on_commit_callbacks)
+        # The old run was given up (e.g. marked failed by the task's on_failure) but its task still finishes later.
+        AIReview.objects.filter(pk=old.pk).update(status=AIReview.Status.FAILED)
         with django_capture_on_commit_callbacks(execute=True):
             ai_review.rerun_ai_review(submission.pk)
-        assert not finish_review(submission.pk, old.run_id, AIReview.Status.FAILED, error_message="late")
+        assert not finish_review(submission.pk, old.run_id, AIReview.Status.DONE, error_message="late")
         assert AIReview.objects.get(submission=submission).status == AIReview.Status.PENDING
 
     def test_teacher_pages_show_the_panel_and_badges(self, ai_on, http, run_now, login, teacher, student, problem,

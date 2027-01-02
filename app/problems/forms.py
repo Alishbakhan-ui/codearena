@@ -278,7 +278,7 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
             self.fields[name].error_messages["invalid"] = DATETIME_INVALID
         self.fields["during_test_feedback"].choices = self.FEEDBACK_CHOICES
         # The page always sends a choice (one radio button is always selected). A post
-        # without it keeps the saved choice (or "Full results" for a new test).
+        # without it keeps the saved choice (or "Verdict only", the default, for a new test).
         self.fields["during_test_feedback"].required = False
 
         # Active students, plus any inactive ones already assigned (so saving
@@ -326,7 +326,8 @@ class ExamForm(BootstrapFormMixin, forms.ModelForm):
         value = self.cleaned_data.get("during_test_feedback")
         if value:
             return value
-        return self.instance.during_test_feedback or Exam.DuringTestFeedback.FULL
+        # Not sent: keep the saved value (a new test gets the model default, "verdict").
+        return self.instance.during_test_feedback or Exam.DuringTestFeedback.VERDICT
 
     def main_fields(self):
         return [self[name] for name in self.MAIN_FIELDS if name in self.fields]
