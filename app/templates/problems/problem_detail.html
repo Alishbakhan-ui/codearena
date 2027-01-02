@@ -4,12 +4,20 @@
 {% block title %}{{ problem.title }}{% endblock %}
 
 {% block head %}
-  {# Reload every 3 seconds while the reference check runs in the background (the URL hash keeps the open tab). #}
-  {% if reference_check_running or ai_cases_running %}<meta http-equiv="refresh" content="3">{% endif %}
   {% include "includes/codemirror_head.html" %}
 {% endblock %}
 
 {% block content %}
+  {# While the reference check or the AI helper runs (owner or admin): static/js/codearena.js polls the status and reloads once when it finishes (the hash keeps the tab). #}
+  {% if can_edit %}{% if reference_check_running or ai_cases_running %}
+    <div data-ca-auto-reload data-status-url="{% url 'problem_status' problem.pk %}"
+         data-jobs="{% if reference_check_running %}reference_check_running{% endif %} {% if ai_cases_running %}ai_test_cases_running{% endif %}">
+      <div class="alert alert-info" role="status" data-ca-auto-reload-note hidden>
+        <i class="ca-alert-icon bi bi-hourglass-split" aria-hidden="true"></i>
+        <div class="ca-alert-text">Still working? <button type="button" class="btn btn-link p-0 align-baseline" data-ca-reload-page>Refresh the page</button></div>
+      </div>
+    </div>
+  {% endif %}{% endif %}
   {# ---------- Header and workflow buttons ---------- #}
   <a class="ca-back" href="{% url 'problem_list' %}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Question bank</a>
   <div class="ca-page-head mb-3">

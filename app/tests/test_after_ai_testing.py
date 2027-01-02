@@ -11,6 +11,7 @@ No real AI provider is called: urllib.request.urlopen is replaced (FakeHTTP
 from tests/test_ai_integration.py). The cache is a local, empty one per test.
 """
 import importlib
+import json
 import re
 from datetime import timedelta
 
@@ -28,6 +29,7 @@ from judge.ai_ratelimit import RERUN_ONE, RERUN_PROBLEM, take_ai_rerun_slot
 from judge.ai_review import ALREADY_RUNNING
 from judge.models import AIReview
 from problems.models import Exam
+from tests.conftest import HIDDEN_INPUT, HIDDEN_OUTPUT, PUBLIC_INPUT, PUBLIC_OUTPUT
 from tests.test_ai_integration import answer, html_of, judged_submit, review
 from tests.test_ai_integration import http  # noqa: F401  (a fixture)
 
@@ -381,3 +383,144 @@ class TestStuckPendingReview:
             assert item.run_id != before.run_id and item.queued_at is not None
         entry = AuditLog.objects.get(action=AuditLog.Action.AI_REVIEW_RERUN_PROBLEM)
         assert entry.details["queued"] == 2 and entry.details["skipped"] == 1
+
+
+# --- 6. The problem page reloads by script, not <meta refresh> ----------------------------
+
+AUTO_RELOAD = "data-ca-auto-reload"
+
+
+def problem_page(client, problem):
+    return html_of(client.get(reverse("problem_detail", args=[problem.pk])))
+
+
+class TestProblemPageAutoReload:
+    def test_no_meta_refresh_and_no_reload_when_nothing_runs(self, login, teacher, problem):
+        html = problem_page(login(teacher), problem)
+        assert "http-equiv" not in html
+        assert AUTO_RELOAD not in html
+
+    def test_reload_while_the_reference_check_runs(self, login, teacher, problem):
+        problem.reference_check_report = {"run_id": "abc123", "message": "The reference check is running..."}
+        problem.save(update_fields=["reference_check_report"])
+        client = login(teacher)
+        html = problem_page(client, problem)
+        assert AUTO_RELOAD in html and "http-equiv" not in html
+
+        problem.reference_check_report = {"message": "All tests passed."}  # Finished: no run_id.
+        problem.save(update_fields=["reference_check_report"])
+        assert AUTO_RELOAD not in problem_page(client, problem)
+
+    def test_reload_while_the_ai_helper_runs(self, ai_on, login, teacher, problem):
+        from judge.models import AITestCaseRequest
+
+        item = AITestCaseRequest.objects.create(problem=problem, requested_by=teacher,
+                                                status=AITestCaseRequest.Status.PENDING)
+        client = login(teacher)
+        html = problem_page(client, problem)
+        assert AUTO_RELOAD in html and "http-equiv" not in html
+
+        item.status = AITestCaseRequest.Status.DONE
+        item.save(update_fields=["status"])
+        assert AUTO_RELOAD not in problem_page(client, problem)
+
+    def test_the_script_reloads_and_keeps_the_hash(self):
+        from django.conf import settings as django_settings
+
+        script = (django_settings.BASE_DIR / "static" / "js" / "codearena.js").read_text(encoding="utf-8")
+        assert "[data-ca-auto-reload]" in script and "window.location.reload()" in script
+
+    def test_tab_panels_draw_no_focus_ring(self):
+        from django.conf import settings as django_settings
+
+        css = (django_settings.BASE_DIR / "static" / "css" / "codearena.css").read_text(encoding="utf-8")
+        assert ".tab-pane:focus-visible { outline: none; }" in css.replace(".tab-pane:focus,\n", "")
+        assert ":focus-visible {\n  outline: 2px solid var(--ca-focus);" in css  # The global ring stays.
+
+
+# --- 7. The problem page polls a small JSON status instead of reloading ------------------
+
+def status_of(client, problem):
+    return client.get(reverse("problem_status", args=[problem.pk]))
+
+
+def start_reference_check(problem):
+    problem.reference_check_report = {"run_id": "abc123", "message": "The reference check is running..."}
+    problem.save(update_fields=["reference_check_report"])
+
+
+class TestProblemStatusEndpoint:
+    def test_nothing_running(self, login, teacher, problem):
+        response = status_of(login(teacher), problem)
+        assert response.status_code == 200 and response["Content-Type"] == "application/json"
+        assert response.json() == {"reference_check_running": False, "ai_test_cases_running": False, "running": False}
+        assert "no-cache" in response["Cache-Control"] or "max-age=0" in response["Cache-Control"]
+
+    def test_reference_check_running(self, login, teacher, problem):
+        start_reference_check(problem)
+        data = status_of(login(teacher), problem).json()
+        assert data == {"reference_check_running": True, "ai_test_cases_running": False, "running": True}
+
+    def test_ai_helper_running_then_done(self, ai_on, login, teacher, problem):
+        from judge.models import AITestCaseRequest
+
+        item = AITestCaseRequest.objects.create(problem=problem, requested_by=teacher,
+                                                status=AITestCaseRequest.Status.PENDING,
+                                                suggestions=[{"input": "SECRET_SUGGESTED_INPUT", "reason": "r"}])
+        client = login(teacher)
+        assert status_of(client, problem).json() == {
+            "reference_check_running": False, "ai_test_cases_running": True, "running": True,
+        }
+        item.status = AITestCaseRequest.Status.DONE
+        item.save(update_fields=["status"])
+        assert status_of(client, problem).json()["ai_test_cases_running"] is False
+
+    def test_an_admin_may_read_it(self, login, admin, problem):
+        start_reference_check(problem)
+        assert status_of(login(admin), problem).json()["reference_check_running"] is True
+
+    def test_student_and_other_teacher_are_refused(self, login, student, other_teacher, problem):
+        assert status_of(login(student), problem).status_code in (403, 404)
+        assert status_of(login(other_teacher), problem).status_code in (403, 404)
+        assert login(other_teacher).get(reverse("problem_status", args=[problem.pk + 999])).status_code == 404
+
+    def test_post_is_not_allowed(self, login, teacher, problem):
+        assert login(teacher).post(reverse("problem_status", args=[problem.pk])).status_code == 405
+
+    def test_no_test_case_data_in_the_response(self, ai_on, login, teacher, problem):
+        from judge.models import AITestCaseRequest
+
+        start_reference_check(problem)
+        AITestCaseRequest.objects.create(problem=problem, requested_by=teacher, status=AITestCaseRequest.Status.PENDING,
+                                         suggestions=[{"input": "SECRET_SUGGESTED_INPUT", "reason": "r"}])
+        text = status_of(login(teacher), problem).content.decode("utf-8")
+        assert set(json.loads(text)) == {"reference_check_running", "ai_test_cases_running", "running"}
+        for case in problem.test_cases.all():
+            for value in (case.input_data.strip(), case.expected_output.strip()):
+                assert not value or value not in text
+        for secret in (HIDDEN_INPUT, HIDDEN_OUTPUT, PUBLIC_INPUT, PUBLIC_OUTPUT, "SECRET_SUGGESTED_INPUT", "abc123"):
+            assert secret not in text
+
+
+class TestProblemPageMarker:
+    def test_marker_while_running_points_at_the_status(self, login, teacher, problem):
+        start_reference_check(problem)
+        html = problem_page(login(teacher), problem)
+        assert AUTO_RELOAD in html
+        assert f'data-status-url="{reverse("problem_status", args=[problem.pk])}"' in html
+        assert "reference_check_running" in html and "Still working?" in html
+        assert "http-equiv" not in html
+
+    def test_no_marker_when_nothing_runs(self, login, teacher, problem):
+        assert AUTO_RELOAD not in problem_page(login(teacher), problem)
+
+    def test_no_marker_for_a_teacher_who_cannot_read_the_status(self, login, other_teacher, problem):
+        start_reference_check(problem)
+        assert AUTO_RELOAD not in problem_page(login(other_teacher), problem)
+
+    def test_the_script_polls_and_does_not_loop(self):
+        from django.conf import settings as django_settings
+
+        script = (django_settings.BASE_DIR / "static" / "js" / "codearena.js").read_text(encoding="utf-8")
+        assert "setInterval(function () { window.location.reload" not in script  # The old 3 s loop is gone.
+        assert "data-status-url" in script and "10 * 60 * 1000" in script and "2000" in script

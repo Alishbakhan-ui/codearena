@@ -12,6 +12,13 @@
   5. Sections folded on small screens (<details data-ca-open-wide>): open on
      wide screens (1200px+, where the solve page is a split view), folded
      below. Without JavaScript they stay open.
+  6. While a background job runs ([data-ca-auto-reload] on the problem page:
+     reference check, AI test case helper), poll its JSON status every 2 s
+     (data-status-url) and reload the page ONCE when a job listed in data-jobs
+     has finished. location.reload() keeps the #hash, so the same tab opens
+     (a <meta refresh> with a hash only jumps to the hash). A network error
+     is retried quietly; after 10 minutes, or if the server refuses (e.g. 403),
+     polling stops and a "Still working? Refresh the page" note is shown.
 
   localStorage can throw (private mode, blocked storage), so every access is
   wrapped in try/catch and the page still works without it.
@@ -235,4 +242,69 @@
   var wide = window.matchMedia ? window.matchMedia("(min-width: 1200px)").matches : true;
   var folds = document.querySelectorAll("details[data-ca-open-wide]");
   for (var fd = 0; fd < folds.length; fd++) folds[fd].open = wide;
+
+  /* ---- 6. Reload once when a background job has finished --------------- */
+
+  var POLL_EVERY_MS = 2000;
+  var POLL_FOR_MS = 10 * 60 * 1000;
+
+  function initAutoReload(marker) {
+    var url = marker.getAttribute("data-status-url");
+    var jobs = (marker.getAttribute("data-jobs") || "").split(/\s+/).filter(Boolean);
+    var note = marker.querySelector("[data-ca-auto-reload-note]");
+    var refresh = marker.querySelector("[data-ca-reload-page]");
+    var stopAt = Date.now() + POLL_FOR_MS;
+    var reloading = false;
+
+    if (refresh) refresh.addEventListener("click", function () { window.location.reload(); });
+    if (!url || !jobs.length || !window.fetch) return;
+
+    function giveUp() {
+      if (note) note.hidden = false;
+    }
+
+    function finished(data) {
+      for (var j = 0; j < jobs.length; j++) {
+        if (data[jobs[j]] === false) return true;
+      }
+      return false;
+    }
+
+    function next() {
+      if (Date.now() >= stopAt) giveUp();
+      else window.setTimeout(poll, POLL_EVERY_MS);
+    }
+
+    function poll() {
+      fetch(url, { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
+        .then(function (response) {
+          if (!response.ok) {
+            // Refused or not found: the page cannot follow the job. Stop; never reload in a loop.
+            var error = new Error("HTTP " + response.status);
+            error.stop = response.status < 500;
+            throw error;
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          if (finished(data)) {
+            if (!reloading) {
+              reloading = true;
+              window.location.reload(); // Once: the new page lists only the jobs still running.
+            }
+            return;
+          }
+          next();
+        })
+        .catch(function (error) {
+          if (error && error.stop) giveUp();
+          else next(); // Network error or a 5xx: keep trying quietly.
+        });
+    }
+
+    window.setTimeout(poll, POLL_EVERY_MS);
+  }
+
+  var autoReload = document.querySelector("[data-ca-auto-reload]");
+  if (autoReload) initAutoReload(autoReload);
 })();

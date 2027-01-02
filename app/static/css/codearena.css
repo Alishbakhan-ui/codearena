@@ -1699,8 +1699,10 @@ textarea.font-monospace::placeholder { color: var(--ca-code-muted); }
 .ca-dock-pad { padding: 0.75rem 1rem; }
 .ca-dock-list > li { padding-left: 1rem; padding-right: 1rem; }
 .ca-dock-body .ca-empty { padding: var(--ca-s3) var(--ca-s2); }
-/* The panes scroll inside the dock: draw their focus ring inside. */
-.ca-dock-body > .tab-pane:focus-visible { outline-offset: -2px; }
+/* Tab panels get focus from a #hash in the address (e.g. after a reload): no ring around
+   the whole panel. Buttons, links and inputs inside keep theirs (:focus-visible above). */
+.tab-pane:focus,
+.tab-pane:focus-visible { outline: none; }
 
 @media (min-width: 1200px) {
   .ca-split .ca-bench { flex: 1 1 auto; min-height: 0; }
