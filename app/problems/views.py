@@ -8,15 +8,17 @@ teachers can view all problems but edit only their own; admins can edit all.
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET, require_POST
 
 from accounts.models import User
 from accounts.permissions import role_required
 from core.platform import problem_form_defaults
 
-from judge.ai_testcases import helper_context
+from judge.ai_testcases import helper_context, is_running, latest_request
 from judge.forms import TryCodeForm
 from judge.models import Submission
 
@@ -144,8 +146,7 @@ def render_problem_detail(request, problem, upload_form=None, starter_form=None,
         "upload_form": upload_form or TestCaseUploadForm(),
         "starter_form": starter_form or StarterCodeForm(problem=problem),
         "reference_form": reference_form or ReferenceSolutionForm(instance=reference),
-        # While a check runs, its report holds a run_id (see services.run_reference_check).
-        "reference_check_running": "run_id" in problem.reference_check_report,
+        "reference_check_running": reference_check_running(problem),
         "try_form": try_form or TryCodeForm(initial=_try_code_initial(problem, reference)),
         "recent_tries": Submission.objects.filter(problem=problem, user=request.user).prefetch_related("results")[:5],
         # "Suggest test cases with AI" (Task 6): owner or admin only.
@@ -158,6 +159,31 @@ def render_problem_detail(request, problem, upload_form=None, starter_form=None,
 def problem_detail(request, pk):
     problem = get_object_or_404(Problem.objects.select_related("created_by"), pk=pk)
     return render_problem_detail(request, problem)
+
+
+def reference_check_running(problem):
+    # While a check runs, its report holds a run_id (see services.run_reference_check).
+    return "run_id" in (problem.reference_check_report or {})
+
+
+@teacher_or_admin
+@require_GET
+@never_cache
+def problem_status(request, pk):
+    """
+    The background jobs of the problem page, for static/js/codearena.js, which
+    polls this while the page shows them running and reloads once when one has
+    finished. The problem's owner or an admin only (get_editable_problem: 403).
+    SECURITY: two true/false flags only, never any test case data, input or output.
+    """
+    problem = get_editable_problem(request, pk)
+    reference = reference_check_running(problem)
+    ai_cases = is_running(latest_request(problem))
+    return JsonResponse({
+        "reference_check_running": reference,
+        "ai_test_cases_running": ai_cases,
+        "running": reference or ai_cases,
+    })
 
 
 # --- Workflow buttons ----------------------------------------------------------

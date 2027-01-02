@@ -8,6 +8,7 @@ urlpatterns = [
     path("teacher/problems/new/", views.problem_create, name="problem_create"),
     path("teacher/problems/<int:pk>/", views.problem_detail, name="problem_detail"),
     path("teacher/problems/<int:pk>/edit/", views.problem_edit, name="problem_edit"),
+    path("teacher/problems/<int:pk>/status.json", views.problem_status, name="problem_status"),
     path("teacher/problems/<int:pk>/publish/", views.problem_publish, name="problem_publish"),
     path("teacher/problems/<int:pk>/archive/", views.problem_archive, name="problem_archive"),
     path("teacher/problems/<int:pk>/reference-check/", views.problem_reference_check,
