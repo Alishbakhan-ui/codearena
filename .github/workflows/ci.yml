@@ -1,0 +1,229 @@
+# CodeArena CI: the Django test suite, the real Docker sandbox tests and an
+# advisory AI review of pull requests. See the "CI" section in README.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: every job can only read the code, unless it asks for more.
+permissions:
+  contents: read
+
+# A new push to the same branch (or PR) cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+# Safe dummy values for every variable app/config/settings.py needs to load.
+# None of them is a real secret. AI_* are empty, so no AI provider is ever called.
+env:
+  DJANGO_SECRET_KEY: ci-only-not-secret
+  DJANGO_DEBUG: "False"
+  DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+  SITE_URL: http://localhost:8000
+  DATABASE_URL: postgres://codearena:codearena-ci@localhost:5432/codearena
+  REDIS_URL: redis://localhost:6379/0
+  EMAIL_HOST: localhost
+  EMAIL_PORT: "1025"
+  AI_ENABLED: "False"
+  AI_PROVIDER: ""
+  AI_API_KEY: ""
+  AI_MODEL: ""
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  tests:
+    name: Django tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: codearena
+          POSTGRES_PASSWORD: codearena-ci
+          POSTGRES_DB: codearena
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U codearena -d codearena"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      # The static files storage is WhiteNoise's manifest storage, so pages can
+      # only be rendered after collectstatic (the Dockerfile does the same).
+      - name: Collect static files
+        run: python manage.py collectstatic --noinput
+
+      - name: Django system check
+        run: python manage.py check
+
+      - name: No missing migrations
+        run: python manage.py makemigrations --check --dry-run
+
+      # tests/test_sandbox.py skips itself here (no runner images): the sandbox job runs it.
+      - name: Run the tests
+        run: python -m pytest tests -p no:cacheprovider --junitxml=test-results/junit.xml
+
+      - name: Upload the test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-tests
+          path: app/test-results/junit.xml
+          if-no-files-found: warn
+
+  sandbox:
+    name: Sandbox tests (real Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The GitHub-hosted runner has Docker, and its user may use /var/run/docker.sock.
+    # tests/test_sandbox.py only judges code in SimpleNamespace problems: it needs the
+    # settings to load (the env above) and Docker, but no database or Redis.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+
+      # The same context, Dockerfile and tag as the "runners" profile in docker-compose.yml
+      # (docker compose --profile runners build runner-python runner-gcc). Plain
+      # "docker build" is used because Compose would want the .env file, which is never in the repo.
+      - name: Build the runner images
+        run: |
+          docker build --tag codearena-runner-python:latest --file runners/python/Dockerfile runners
+          docker build --tag codearena-runner-gcc:latest --file runners/gcc/Dockerfile runners
+
+      - name: Install requirements
+        working-directory: app
+        run: pip install -r requirements.txt
+
+      - name: Run the sandbox tests
+        working-directory: app
+        run: python -m pytest tests/test_sandbox.py -v -p no:cacheprovider -rs --junitxml=test-results/junit-sandbox.xml
+
+      # The file SKIPS itself when Docker or the images are missing. In CI that would
+      # hide a broken sandbox, so any skipped test fails this job.
+      - name: Fail if the sandbox tests were skipped
+        working-directory: app
+        run: |
+          python - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse("test-results/junit-sandbox.xml").getroot()
+          suites = [root] if root.tag == "testsuite" else list(root)
+          tests = sum(int(s.get("tests", 0)) for s in suites)
+          skipped = sum(int(s.get("skipped", 0)) for s in suites)
+          print(f"sandbox tests: {tests}, skipped: {skipped}")
+          sys.exit(1 if tests == 0 or skipped else 0)
+          PY
+
+      - name: Upload the sandbox test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-sandbox
+          path: app/test-results/junit-sandbox.xml
+          if-no-files-found: warn
+
+  ai-review:
+    name: AI review (advice only)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Advice only: this job can never fail the pipeline.
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Is the AI review set up?
+        id: setup
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+        run: |
+          if [ -z "$AI_API_KEY" ]; then
+            echo "::notice title=AI review skipped::The secret AI_API_KEY is not available (not set, or a PR from a fork). Nothing to do."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$AI_PROVIDER" ] || [ -z "$AI_MODEL" ]; then
+            echo "::notice title=AI review skipped::Set the repository variables AI_PROVIDER and AI_MODEL."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.setup.outputs.enabled == 'true'
+        with:
+          fetch-depth: 0  # The base commit is needed for the diff.
+          persist-credentials: false
+
+      # The script that gets the API key is taken from the BASE branch, never from the PR,
+      # so a pull request cannot change what runs with the secret.
+      - name: Take the review script from the base branch
+        id: script
+        if: steps.setup.outputs.enabled == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git show "$BASE_SHA:.github/scripts/ai_review.py" > "$RUNNER_TEMP/ai_review.py" 2>/dev/null; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=AI review skipped::.github/scripts/ai_review.py is not on the base branch yet."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.script.outputs.found == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Review the diff and comment
+        if: steps.script.outputs.found == 'true'
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_PROVIDER: ${{ vars.AI_PROVIDER }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python "$RUNNER_TEMP/ai_review.py"

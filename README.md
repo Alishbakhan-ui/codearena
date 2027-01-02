@@ -115,6 +115,27 @@ docker compose exec worker python -m pytest tests/test_sandbox.py -v -p no:cache
 The second command runs the sandbox/malicious-code tests (they need Docker and the runner images).
 After adding files, rebuild first: `docker compose up -d --build`.
 
+## CI
+
+[![CI](https://github.com/Alishbakhan-ui/codearena/actions/workflows/ci.yml/badge.svg)](https://github.com/Alishbakhan-ui/codearena/actions/workflows/ci.yml)
+
+GitHub Actions runs `.github/workflows/ci.yml` on every push to `main` and on every pull request.
+A newer push to the same branch cancels the run that is still going.
+
+| Job | What it does |
+|---|---|
+| **tests** | Python 3.12 with PostgreSQL 16 and Redis 7 service containers and dummy settings (no real secrets, no AI calls). Runs `manage.py check`, `makemigrations --check --dry-run` and `pytest tests`, and uploads the JUnit report as an artifact. |
+| **sandbox** | Builds the two runner images (`runners/python`, `runners/gcc`, like the `runners` Compose profile) and runs `tests/test_sandbox.py` against the real Docker daemon. The job fails if those tests are skipped. |
+| **ai-review** | Pull requests only. Sends the diff of code files (never `.env` files, keys or build output) to the AI and posts one comment with possible bugs, security risks and missing tests, updated on every push. It is advice only: it never fails the pipeline, and a human decides. |
+
+The AI review needs, under **Settings → Secrets and variables → Actions**:
+
+- the secret `AI_API_KEY`
+- the variables `AI_PROVIDER` (`groq`, `xai` or `openai`) and `AI_MODEL` (for example `llama-3.3-70b-versatile`)
+
+Without them (and on pull requests from forks, which get no secrets) the job is skipped with a notice.
+To see what would be sent without calling the AI: `python .github/scripts/ai_review.py --dry-run`.
+
 ## Useful Docker Commands
 
 ```bash
